@@ -249,7 +249,7 @@ class OllamaRachisEngine:
     ) -> GenerationResult:
         plan = self.crown.route(prompt, user_profile, context_hint=context_hint)
         if record_usage and not force_base and plan.primary_skill != "base_core":
-            user_profile.record_skill_usage(plan.primary_skill)
+            user_profile.record_usage(plan.primary_skill)
             for pf in plan.prefetch_skills:
                 self.prefetch_skill_card_to_l2(pf)
 
@@ -284,6 +284,7 @@ class OllamaRachisEngine:
         )
         if use_specialist:
             self.unload_model(self.specialist_model)
+            vram_mb = self.get_active_vram_mb()
 
         for tel in telemetries:
             tel.vram_allocated_mb = vram_mb
