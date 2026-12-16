@@ -1,0 +1,44 @@
+{
+  "experiment": "EXP-012",
+  "title": "Colab Real Pretrained MoE Semantic-Page Router Fine-Tuning",
+  "gpu_name": "NVIDIA A100-SXM4-40GB",
+  "vram_gb": 42.41,
+  "model_id": "Qwen/Qwen1.5-MoE-A2.7B",
+  "use_4bit": false,
+  "num_layers": 24,
+  "num_experts": 60,
+  "top_k": 4,
+  "num_pages": 6,
+  "experts_per_page": 10,
+  "total_params": 14315784192,
+  "trainable_router_params": 2949120,
+  "train_steps": 100,
+  "train_time_s": 83.48,
+  "before": {
+    "tag": "BEFORE_PRETRAINED",
+    "val_ce": 2.8284,
+    "val_ppl": 16.92,
+    "chunk32_top1_page_capture_pct": 26.03,
+    "chunk32_top2_pages_capture_pct": 46.59,
+    "mean_pages_touched_per_chunk32": 6.0,
+    "mean_l1_misses_per_layer_seq": 298.82,
+    "mean_l1_misses_per_seq_all_layers": 7171.7,
+    "mean_unique_experts_used_per_layer": 60.0
+  },
+  "after": {
+    "tag": "AFTER_SEMANTIC_PAGED_ROUTERS",
+    "val_ce": 2.7983,
+    "val_ppl": 16.42,
+    "chunk32_top1_page_capture_pct": 25.45,
+    "chunk32_top2_pages_capture_pct": 45.85,
+    "mean_pages_touched_per_chunk32": 6.0,
+    "mean_l1_misses_per_layer_seq": 290.88,
+    "mean_l1_misses_per_seq_all_layers": 6981.2,
+    "mean_unique_experts_used_per_layer": 60.0
+  },
+  "summary_gains": {
+    "top1_page_capture_gain_pct_pts": -0.58,
+    "top2_pages_capture_gain_pct_pts": -0.74,
+    "l1_miss_reduction_factor": 1.03
+  }
+}

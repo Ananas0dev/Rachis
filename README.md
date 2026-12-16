@@ -39,7 +39,7 @@ This repository is structured so every design note maps directly to a section of
 | **Phase 1: Stage 1 Local PoC ("LoRA-OS")** | Quantized 3B–4B Rachis Core + Crown (2-Tier Waiter) + L1/L2/L3 cache + `<NEED_SKILL>` loop + Person A/B divergence benchmark | **Complete (EXP-001 through EXP-005 Verified + Interactive CLI)** |
 | **Phase 2: JIT Adapter Synthesis** | Local teacher-distilled JIT (`EXP-006`) + sub-second HyperLoRA QR-SVD & Subspace-Scaled HyperInit (`EXP-007`) | **Complete (EXP-006 & EXP-007 Verified)** |
 | **Phase 3: Locality-Trained Semantic Paging** | Locality-regularized semantic pages, hysteresis page-locking, and 3-tier RAM/async prefetch vs. token MoE (`EXP-008`, `EXP-009`) | **Complete (EXP-008 & EXP-009 Verified)** |
-| **Phase 4: Real DeepSeek-Arch GGUF Paging & Upgraded Spine** | Real `GLM-4.7-Flash` (10.31 GB `deepseek2`) GGUF->GPU streaming (`EXP-010`) + `ministral-3-3b` smart Spine (`2.53 GB` VRAM, `143 tok/s`) & `/deep` 30B escalation (`EXP-011`) | **Complete (`EXP-010` & `EXP-011` Verified)** |
+| **Phase 4: Real DeepSeek-Arch GGUF Paging, Upgraded Spine & Colab 14B** | Real `GLM-4.7-Flash` GGUF->GPU streaming (`EXP-010`), `ministral-3-3b` smart Spine + `/deep` (`EXP-011`), and Colab A100 `14.3B` `Qwen1.5-MoE` router test (`EXP-012`) | **In Progress (`EXP-010`–`EXP-012` Logged)** |
 
 ---
 
