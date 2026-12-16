@@ -1,0 +1,79 @@
+{
+  "experiment": "EXP-010",
+  "title": "Real DeepSeek2-Architecture (GLM-4.7-Flash) Weight Anatomy, Clustering & GGUF Paging",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 4070 SUPER",
+  "gguf_path": "G:\\LMmodels\\blobs\\sha256-f53787bd5b256b47ec98613173869bdbc259dd6e109916839545f39ebe937cae",
+  "anatomy": {
+    "model_name": "GLM 4.7 Flash Heretic",
+    "architecture": "deepseek2",
+    "size_label": "64x2.6B",
+    "file_size_bytes": 10314638272,
+    "total_tensor_bytes": 10305162752,
+    "block_count": 47,
+    "num_moe_layers": 46,
+    "embedding_length": 2048,
+    "num_experts": 64,
+    "top_k": 4,
+    "num_pages": 8,
+    "experts_per_page": 8,
+    "spine_gb": 1.362,
+    "routed_experts_gb": 8.943,
+    "routed_pct": 86.78,
+    "one_semantic_page_gb": 1.118,
+    "spine_plus_1_page_gb": 2.48,
+    "spine_plus_2_pages_gb": 3.598,
+    "fits_4gb_budget_with_1_page": true,
+    "fits_4gb_budget_with_2_pages": true
+  },
+  "router_clustering_locality": {
+    "num_layers_evaluated": 46,
+    "queries_per_layer": 512,
+    "clustered_pages": {
+      "intra_page_cosine_sim": 0.2866,
+      "inter_page_cosine_sim": 0.2667,
+      "top1_page_hit_rate_pct": 41.55,
+      "top2_pages_hit_rate_pct": 67.57,
+      "mean_pages_touched_per_token": 3.295
+    },
+    "random_pages": {
+      "intra_page_cosine_sim": 0.2691,
+      "inter_page_cosine_sim": 0.2689,
+      "top1_page_hit_rate_pct": 39.85,
+      "top2_pages_hit_rate_pct": 65.63,
+      "mean_pages_touched_per_token": 3.374
+    },
+    "top1_capture_gain_pct_pts": 1.7,
+    "top2_capture_gain_pct_pts": 1.94,
+    "page_fault_reduction_per_tok_factor": 1.02
+  },
+  "streaming_benchmark": {
+    "num_moe_layers": 46,
+    "scattered_bytes_per_token_mb": 619.51,
+    "semantic_page_bytes_mb": 1239.02,
+    "chunk_size_amortization": 32,
+    "peak_gpu_vram_mb": 3071.58,
+    "fits_4gb_vram_cap": true,
+    "live_measured": {
+      "note": "Warm OS page-cache may assist Windows file reads inside 32 GB RAM; L2 H2D is pure PCIe pinned transfer.",
+      "scattered_file_read_ms": 524.86,
+      "scattered_h2d_ms": 24.23,
+      "scattered_total_ms_per_tok": 549.09,
+      "page_file_read_ms": 902.39,
+      "page_h2d_ms": 48.53,
+      "page_total_ms_per_chunk": 950.92,
+      "eff_tok_s_scattered_live": 1.73,
+      "eff_tok_s_page_l3_live_chunk32": 17.16,
+      "eff_tok_s_page_l2_ram_chunk32": 33.24
+    },
+    "cold_nvme_calibrated_exp001": {
+      "nvme_rate_mb_s": 1135.6,
+      "scattered_nvme_ms_per_tok": 545.54,
+      "page_nvme_ms_per_chunk": 1091.07,
+      "eff_tok_s_scattered_cold_nvme": 1.74,
+      "eff_tok_s_page_cold_nvme_chunk32": 15.96,
+      "speedup_page_cold_nvme_vs_scattered": 9.2,
+      "speedup_page_l2_ram_vs_scattered_cold": 19.1
+    }
+  }
+}
