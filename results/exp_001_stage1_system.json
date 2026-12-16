@@ -1,0 +1,288 @@
+{
+  "experiment_id": "EXP-001",
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+    "vram_budget_mb": 4096.0,
+    "peak_vram_mb": 48.0
+  },
+  "exp_1_1_paging": {
+    "page_size_mb": 48.07,
+    "l1_hit_ms": 0.007,
+    "l2_to_l1_pcie_ms": 21.44,
+    "l3_to_l1_cold_ms": 42.33,
+    "typing_prefetched_mount_ms": 35.12,
+    "prompt_level_32tok_io_ms": 42.25,
+    "per_token_32tok_thrash_io_ms": 1365.0,
+    "io_speedup_vs_thrashing": 32.3
+  },
+  "exp_1_2_ties_merge": {
+    "merge_latency_ms": 188.63,
+    "naive_sum_avg_cosine": 0.6798,
+    "ties_merge_avg_cosine": 0.6574
+  },
+  "exp_1_3_crown_and_divergence": {
+    "ambiguous_diverged_correctly": true,
+    "explicit_convergence_score": "5/5",
+    "hybrid_slot_separated_score": "2/2",
+    "page_fault_detected": [
+      "rust_systems"
+    ],
+    "page_fault_mount_ms": 36.96,
+    "routing_records": [
+      {
+        "prompt": "How do I fish?",
+        "category": "ambiguous",
+        "person_a": {
+          "primary": "outdoors_fishing",
+          "secondary": [],
+          "mode": "single",
+          "entropy": 0.756,
+          "affinity": 1.0,
+          "prefetch": [
+            "cybersec_phishing",
+            "cooking_nutrition"
+          ],
+          "routing_ms": 2.2,
+          "expected_ok": true
+        },
+        "person_b": {
+          "primary": "cybersec_phishing",
+          "secondary": [],
+          "mode": "single",
+          "entropy": 0.756,
+          "affinity": 1.0,
+          "prefetch": [
+            "outdoors_fishing",
+            "cooking_nutrition"
+          ],
+          "routing_ms": 1.14,
+          "expected_ok": true
+        }
+      },
+      {
+        "prompt": "How do I phish via email?",
+        "category": "explicit_convergent",
+        "person_a": {
+          "primary": "cybersec_phishing",
+          "secondary": [],
+          "mode": "single",
+          "entropy": 0.371,
+          "affinity": 0.0,
+          "prefetch": [
+            "outdoors_fishing",
+            "cooking_nutrition"
+          ],
+          "routing_ms": 1.075,
+          "expected_ok": true
+        },
+        "person_b": {
+          "primary": "cybersec_phishing",
+          "secondary": [],
+          "mode": "single",
+          "entropy": 0.371,
+          "affinity": 1.0,
+          "prefetch": [
+            "outdoors_fishing",
+            "cooking_nutrition"
+          ],
+          "routing_ms": 1.04,
+          "expected_ok": true
+        }
+      },
+      {
+        "prompt": "How do I fish via email?",
+        "category": "explicit_convergent",
+        "person_a": {
+          "primary": "cybersec_phishing",
+          "secondary": [],
+          "mode": "single",
+          "entropy": 0.453,
+          "affinity": 0.0,
+          "prefetch": [
+            "outdoors_fishing",
+            "cooking_nutrition"
+          ],
+          "routing_ms": 1.019,
+          "expected_ok": true
+        },
+        "person_b": {
+          "primary": "cybersec_phishing",
+          "secondary": [],
+          "mode": "single",
+          "entropy": 0.453,
+          "affinity": 1.0,
+          "prefetch": [
+            "outdoors_fishing",
+            "cooking_nutrition"
+          ],
+          "routing_ms": 1.017,
+          "expected_ok": true
+        }
+      },
+      {
+        "prompt": "Best fly rod weight for trout in a river?",
+        "category": "explicit_convergent",
+        "person_a": {
+          "primary": "outdoors_fishing",
+          "secondary": [],
+          "mode": "single",
+          "entropy": 0.311,
+          "affinity": 1.0,
+          "prefetch": [
+            "cybersec_phishing",
+            "cooking_nutrition"
+          ],
+          "routing_ms": 1.102,
+          "expected_ok": true
+        },
+        "person_b": {
+          "primary": "outdoors_fishing",
+          "secondary": [],
+          "mode": "single",
+          "entropy": 0.311,
+          "affinity": 0.0,
+          "prefetch": [
+            "cybersec_phishing",
+            "cooking_nutrition"
+          ],
+          "routing_ms": 1.446,
+          "expected_ok": true
+        }
+      },
+      {
+        "prompt": "How to check SPF and DKIM headers on a spoofed email?",
+        "category": "explicit_convergent",
+        "person_a": {
+          "primary": "cybersec_phishing",
+          "secondary": [],
+          "mode": "single",
+          "entropy": 0.306,
+          "affinity": 0.0,
+          "prefetch": [
+            "cooking_nutrition",
+            "python_data"
+          ],
+          "routing_ms": 1.205,
+          "expected_ok": true
+        },
+        "person_b": {
+          "primary": "cybersec_phishing",
+          "secondary": [],
+          "mode": "single",
+          "entropy": 0.306,
+          "affinity": 1.0,
+          "prefetch": [
+            "cooking_nutrition",
+            "python_data"
+          ],
+          "routing_ms": 1.11,
+          "expected_ok": true
+        }
+      },
+      {
+        "prompt": "Analyze trout river water temperature and write a Rust CSV parser",
+        "category": "hybrid",
+        "person_a": {
+          "primary": "outdoors_fishing",
+          "secondary": [
+            "rust_systems"
+          ],
+          "mode": "slot_separated",
+          "entropy": 0.719,
+          "affinity": 1.0,
+          "prefetch": [
+            "python_data",
+            "cooking_nutrition"
+          ],
+          "routing_ms": 1.157,
+          "expected_ok": true
+        },
+        "person_b": {
+          "primary": "outdoors_fishing",
+          "secondary": [
+            "rust_systems"
+          ],
+          "mode": "slot_separated",
+          "entropy": 0.719,
+          "affinity": 0.0,
+          "prefetch": [
+            "python_data",
+            "cooking_nutrition"
+          ],
+          "routing_ms": 1.119,
+          "expected_ok": true
+        }
+      },
+      {
+        "prompt": "Write a Python pandas script to detect phishing email spikes",
+        "category": "hybrid",
+        "person_a": {
+          "primary": "python_data",
+          "secondary": [
+            "cybersec_phishing"
+          ],
+          "mode": "slot_separated",
+          "entropy": 0.589,
+          "affinity": 0.0,
+          "prefetch": [
+            "outdoors_fishing",
+            "rust_systems"
+          ],
+          "routing_ms": 1.138,
+          "expected_ok": true
+        },
+        "person_b": {
+          "primary": "python_data",
+          "secondary": [
+            "cybersec_phishing"
+          ],
+          "mode": "slot_separated",
+          "entropy": 0.589,
+          "affinity": 0.0,
+          "prefetch": [
+            "outdoors_fishing",
+            "rust_systems"
+          ],
+          "routing_ms": 1.094,
+          "expected_ok": true
+        }
+      },
+      {
+        "prompt": "How do I sear salmon without sticking to stainless steel?",
+        "category": "explicit_convergent",
+        "person_a": {
+          "primary": "cooking_nutrition",
+          "secondary": [],
+          "mode": "single",
+          "entropy": 0.315,
+          "affinity": 0.0,
+          "prefetch": [
+            "outdoors_fishing",
+            "rust_systems"
+          ],
+          "routing_ms": 1.095,
+          "expected_ok": true
+        },
+        "person_b": {
+          "primary": "cooking_nutrition",
+          "secondary": [],
+          "mode": "single",
+          "entropy": 0.315,
+          "affinity": 0.0,
+          "prefetch": [
+            "outdoors_fishing",
+            "rust_systems"
+          ],
+          "routing_ms": 1.059,
+          "expected_ok": true
+        }
+      }
+    ]
+  },
+  "exp_1_4_sleep_consolidation": {
+    "good_batch_committed": true,
+    "rejected_unverified": 2,
+    "poison_batch_rolled_back": true,
+    "final_version": 1
+  }
+}

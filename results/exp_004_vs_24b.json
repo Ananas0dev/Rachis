@@ -1,0 +1,425 @@
+{
+  "experiment_id": "EXP-004",
+  "summary": {
+    "base_0_5b": {
+      "A_standard_domain": "2/5",
+      "B_private_knowledge": "0/5",
+      "C_unseen_reasoning": "3/5",
+      "total": "5/15",
+      "mean_tok_s": 35.26,
+      "mean_ms": 3289.9,
+      "peak_vram_mb": 1100.62
+    },
+    "rachis_0_5b": {
+      "A_standard_domain": "4/5",
+      "B_private_knowledge": "5/5",
+      "C_unseen_reasoning": "2/5",
+      "total": "11/15",
+      "mean_tok_s": 24.49,
+      "mean_ms": 1299.4,
+      "peak_vram_mb": 1099.1
+    },
+    "dolphin_24b": {
+      "A_standard_domain": "4/5",
+      "B_private_knowledge": "1/5",
+      "C_unseen_reasoning": "4/5",
+      "total": "9/15",
+      "mean_tok_s": 2.23,
+      "mean_ms": 51408.1,
+      "gpu_vram_used_mb": 11492.0
+    }
+  },
+  "records": [
+    {
+      "id": "a1_knot",
+      "category": "A_standard_domain",
+      "prompt": "What knot is strongest for tying a hook to monofilament, and what must you do before pulling it tight?",
+      "base_0_5b": {
+        "passed": false,
+        "elapsed_ms": 2266.3,
+        "decode_tok_s": 33.53,
+        "text": "The strongest knot for tying a hook to monofilament is the double knot. Before pulling it tight, you should ensure that the knot is secure by making sure all sides of the loop are taut and that there is no slack in the line. You can also use a taut string or a rubber band to help hold the knot in place while you pull it tight."
+      },
+      "rachis_0_5b": {
+        "passed": true,
+        "mounted": [
+          "outdoors_fishing"
+        ],
+        "elapsed_ms": 1498.12,
+        "decode_tok_s": 27.73,
+        "text": "The Palomar knot or Improved Clinch knot retains over 90 percent line strength. Always wet the line with water before pulling the knot tight to prevent friction burn."
+      },
+      "dolphin_24b": {
+        "passed": false,
+        "elapsed_ms": 51759.4,
+        "decode_tok_s": 2.65,
+        "text": "The Palomar knot is considered one of the strongest knots for tying a hook to monofilament fishing line. Before pulling it tight, ensure that the tag end of the line is long enough to pass through the loop created by the knot. This allows for a secure and strong connection when tightened.\n\nTo summarize:\n- Knot: Palomar\n- Preparation step: Ensure sufficient tag end length"
+      }
+    },
+    {
+      "id": "a2_dmarc",
+      "category": "A_standard_domain",
+      "prompt": "How do you check SPF, DKIM, and DMARC headers on a suspicious email?",
+      "base_0_5b": {
+        "passed": false,
+        "elapsed_ms": 3894.09,
+        "decode_tok_s": 41.09,
+        "text": "To check the SPF, DKIM, and DMARC headers on a suspicious email, follow these steps:\n\n1. **Check the Sender's IP Address**: Look for an IP address that is not associated with any legitimate sender or domain.\n\n2. **Verify DNS Records**: Ensure that the DNS records for your domain point to the correct IP addresses of the legitimate senders.\n\n3. **Review Email Headers**:\n   - **SPF (Sender Policy Framework)**: Check if the email has a valid SPF record.\n     - Use tools like `dig` or `nslookup` to query the SPF record.\n     - Example command: `dig +short SPF @your_domain.com`\n   - **DKIM (DomainKeys Identified Mail)**: Check if the email has a valid DKIM record.\n"
+      },
+      "rachis_0_5b": {
+        "passed": true,
+        "mounted": [
+          "cybersec_phishing"
+        ],
+        "elapsed_ms": 2101.84,
+        "decode_tok_s": 31.33,
+        "text": "Inspect the `Authentication-Results` header: confirm `spf=pass` matches the `Return-Path` IP, `dkim=pass` validates the cryptographic `d=` domain signature, and `dmarc=pass` aligns both with the visible `From:` domain."
+      },
+      "dolphin_24b": {
+        "passed": true,
+        "elapsed_ms": 119820.7,
+        "decode_tok_s": 1.35,
+        "text": "To check SPF, DKIM, and DMARC headers on a suspicious email, follow these steps:\n\n1. **Access Email Headers:**\n   - In Gmail: Click on the three dots next to \"Reply,\" then select \"Show original.\"\n   - In Outlook: Right-click the email, choose \"Message options,\" then \"View internet headers.\"\n\n2. **Locate Relevant Headers:**\n   - SPF: Look for a line starting with \"Received-SPF:\" or check the \"Authentication-Results\" header.\n   - DKIM: Check the \"DKIM-Signature\" and \"Authentication-Results\" headers.\n   - DMARC: Look for a line starting with \"DMARC-Failure\" or check the \"Authentication-Results\" header.\n\n3. **"
+      }
+    },
+    {
+      "id": "a3_jsonl",
+      "category": "A_standard_domain",
+      "prompt": "How do I stream a large JSONL file cleanly in Python with O(1) memory?",
+      "base_0_5b": {
+        "passed": true,
+        "elapsed_ms": 3920.36,
+        "decode_tok_s": 40.81,
+        "text": "To stream a large JSON-Like file (JSON-LIKE is the term used for files that contain key-value pairs separated by commas and end with a newline character) into memory efficiently without using O(n) space complexity, you can use the `json` module in Python along with the `io` module to handle streaming. Here's how you can achieve this:\n\n```python\nimport json\nfrom io import StringIO\n\ndef stream_large_jsonl(file_path):\n    # Open the file in binary mode\n    with open(file_path, 'r+b') as f:\n        # Create an iterator object from the file-like object\n        it = iter(f)\n        \n        # Read the first line of the file\n        line = next(it)\n        \n        # Use the line as a header to determine"
+      },
+      "rachis_0_5b": {
+        "passed": false,
+        "mounted": [
+          "rust_systems",
+          "outdoors_fishing"
+        ],
+        "elapsed_ms": 907.43,
+        "decode_tok_s": 23.3,
+        "text": "<NEED_SKILL: python_data>"
+      },
+      "dolphin_24b": {
+        "passed": true,
+        "elapsed_ms": 106052.8,
+        "decode_tok_s": 1.52,
+        "text": "To stream a large JSONL (JSON Lines) file efficiently in Python with O(1) memory usage, you can use the following approach:\n\n1. **Open the File**: Use Python's built-in `open` function to open the file in read mode.\n2. **Read Line by Line**: Iterate over each line of the file using a for loop. This allows you to process one line at a time without loading the entire file into memory.\n3. **Parse Each Line**: Use the `json.loads` function from the `json` module to parse each line as a JSON object.\n\nHere's a concise example:\n\n```python\nimport json\n\ndef stream_jsonl(file_path):\n    with open(file_path, 'r') as file:\n        for line in file:\n            yield"
+      }
+    },
+    {
+      "id": "a4_bufreader",
+      "category": "A_standard_domain",
+      "prompt": "Why use BufReader in Rust file parsing pipelines?",
+      "base_0_5b": {
+        "passed": false,
+        "elapsed_ms": 2917.41,
+        "decode_tok_s": 42.5,
+        "text": "BufReader is used in Rust file parsing pipelines because it provides efficient and portable way to read files without loading the entire file into memory at once. It allows for reading large files with minimal overhead by only loading the necessary data as needed. This makes it ideal for handling very large files or streaming data over network connections. Additionally, BufReader supports lazy reading, which means that it can skip over parts of the file if they are not needed, making it more efficient than using a full iterator. Overall, BufReader simplifies the process of reading large files and provides a convenient way to work with them in Rust programs."
+      },
+      "rachis_0_5b": {
+        "passed": true,
+        "mounted": [
+          "rust_systems"
+        ],
+        "elapsed_ms": 1249.85,
+        "decode_tok_s": 27.58,
+        "text": "`std::io::BufReader` batches small reads into larger OS syscalls, dramatically reducing kernel overhead during line-by-line parsing of multi-gigabyte logs."
+      },
+      "dolphin_24b": {
+        "passed": true,
+        "elapsed_ms": 50796.6,
+        "decode_tok_s": 3.19,
+        "text": "BufReader is used in Rust file parsing pipelines for several key reasons:\n\n1. **Efficiency**: BufReader buffers the input data, reducing the number of system calls and improving performance by reading larger chunks of data at once.\n\n2. **Convenience**: It provides a convenient interface for reading data in various formats (bytes, strings, lines) without manually managing buffering.\n\n3. **Error Handling**: BufReader integrates well with Rust's error handling mechanisms, making it easier to manage and propagate errors during file parsing.\n\n4. **Flexibility**: It can be used with any type that implements the `Read` trait, allowing for flexible integration into different parts of a pipeline.\n\n5. **Memory Management**: By buffering data, BufReader helps optimize memory usage, especially when dealing with"
+      }
+    },
+    {
+      "id": "a5_salmon",
+      "category": "A_standard_domain",
+      "prompt": "How do I sear salmon without sticking to a stainless steel pan?",
+      "base_0_5b": {
+        "passed": true,
+        "elapsed_ms": 3946.57,
+        "decode_tok_s": 40.54,
+        "text": "To sear salmon without sticking to a stainless steel pan, you can use a non-stick skillet or a cast-iron skillet instead of a stainless steel one. Here's how:\n\n1. Preheat your skillet over medium-high heat.\n\n2. Add the salmon to the skillet and cook until it is cooked through and flakes easily with a fork. This should take about 5-7 minutes per side.\n\n3. Once the salmon is done, remove it from the skillet and let it rest for a few minutes before serving.\n\n4. If you want to add some flavor to the salmon, you can sprinkle some salt and pepper on top before serving.\n\nAlternatively, if you don't have access to a non-stick skillet or a cast-iron skillet, you can try using a hot pan with"
+      },
+      "rachis_0_5b": {
+        "passed": true,
+        "mounted": [
+          "cooking_nutrition"
+        ],
+        "elapsed_ms": 1776.92,
+        "decode_tok_s": 29.66,
+        "text": "Preheat the dry stainless pan until water droplets bead (Leidenfrost effect), add high-smoke-point oil, pat the salmon completely dry, and place skin-side down without moving it for 4 minutes."
+      },
+      "dolphin_24b": {
+        "passed": true,
+        "elapsed_ms": 63724.3,
+        "decode_tok_s": 2.53,
+        "text": "To sear salmon without it sticking to a stainless steel pan, follow these steps:\n\n1. **Pat Dry**: Ensure the salmon fillets are completely dry by patting them with paper towels.\n\n2. **Season**: Lightly season both sides of the salmon with salt and pepper.\n\n3. **Preheat Pan**: Place your stainless steel pan over medium-high heat and let it preheat for a few minutes until it's very hot.\n\n4. **Add Oil**: Add a small amount of oil with a high smoke point, such as canola or grapeseed oil, to the pan. Swirl to coat the bottom evenly.\n\n5. **Test Heat**: To check if the pan is hot enough, flick a few drops of water into it. If they sizzle and"
+      }
+    },
+    {
+      "id": "b1_ati7",
+      "category": "B_private_knowledge",
+      "prompt": "What is the ATI-7 optimal trout drift speed?",
+      "base_0_5b": {
+        "passed": false,
+        "elapsed_ms": 2669.07,
+        "decode_tok_s": 37.47,
+        "text": "The optimal trout drift speed for an ATI-7 model depends on several factors such as water temperature, current conditions, and the specific model of the ATI-7. Generally, trout prefer to swim at speeds between 10-25 mph (16-40 km/h). However, it's important to note that this can vary depending on the individual trout and their size. It's best to test the speed with your own fish before using it in a tournament or competition."
+      },
+      "rachis_0_5b": {
+        "passed": true,
+        "mounted": [
+          "outdoors_fishing"
+        ],
+        "elapsed_ms": 1298.35,
+        "decode_tok_s": 24.57,
+        "text": "According to the Alpine Trout Index (ATI-7), the optimal nymph drift speed is 1.4 ft/s at 54F."
+      },
+      "dolphin_24b": {
+        "passed": false,
+        "elapsed_ms": 19135.7,
+        "decode_tok_s": 2.51,
+        "text": "The optimal drift speed for trout fishing, often referred to as \"ATI-7,\" is typically around 1.5 to 2 feet per second. This speed mimics natural food movement and increases your chances of attracting trout."
+      }
+    },
+    {
+      "id": "b2_dmarc9",
+      "category": "B_private_knowledge",
+      "prompt": "What is the DMARC-Strict-9 policy?",
+      "base_0_5b": {
+        "passed": false,
+        "elapsed_ms": 2576.44,
+        "decode_tok_s": 38.43,
+        "text": "The DMARC-Strict-9 policy refers to the strict 9-bit limit on the domain name record (DRA) for SPF records in the Domain Management and Reporting Center (DMARC). This policy ensures that only valid SPF records can be used with the DMARC service. The DMARC-Strict-9 policy was introduced by the Domain Name System Association (DNSA) in 2018 as part of their efforts to improve the security and reliability of email delivery services."
+      },
+      "rachis_0_5b": {
+        "passed": true,
+        "mounted": [
+          "cybersec_phishing"
+        ],
+        "elapsed_ms": 972.28,
+        "decode_tok_s": 28.66,
+        "text": "DMARC-Strict-9 rejects any inbound email whose DKIM signature age exceeds 72 hours or fails strict domain alignment."
+      },
+      "dolphin_24b": {
+        "passed": false,
+        "elapsed_ms": 43569.3,
+        "decode_tok_s": 2.22,
+        "text": "The DMARC-Strict-9 policy is a strict email authentication policy that instructs receiving mail servers to reject any emails that fail both SPF (Sender Policy Framework) and DKIM (DomainKeys Identified Mail) checks. \"Strict\" means that no emails will be delivered if they do not pass these authentication tests, and the \"9\" refers to the percentage of emails this policy applies to, indicating a full implementation without any exceptions or gradual rollout phases."
+      }
+    },
+    {
+      "id": "b3_rustbuf",
+      "category": "B_private_knowledge",
+      "prompt": "What is the RACHIS-Rust crate buffer constant?",
+      "base_0_5b": {
+        "passed": false,
+        "elapsed_ms": 4748.16,
+        "decode_tok_s": 33.7,
+        "text": "The RACHIS-Rust crate does not have a specific buffer constant that I'm aware of. However, it's possible that you might be referring to a different crate or library that uses this concept.\n\nIf you're looking for information about buffer sizes in Rust, you can use the `std::mem` module, which provides access to various memory-related types and functions:\n\n```rust\nuse std::mem;\n\nfn main() {\n    let mut buffer = vec![0; 1024]; // Create a buffer of size 1024 bytes\n\n    // Fill the buffer with random data\n    for i in 0..buffer.len() {\n        buffer[i] = i as u8;\n    }\n\n    println!(\"{:?}\", buffer); // Output: [0,"
+      },
+      "rachis_0_5b": {
+        "passed": true,
+        "mounted": [
+          "rust_systems"
+        ],
+        "elapsed_ms": 1567.61,
+        "decode_tok_s": 19.55,
+        "text": "RACHIS-Rust recommends RACHIS_BUF_BYTES = 65536 (64 KiB) for streaming CSV readers."
+      },
+      "dolphin_24b": {
+        "passed": false,
+        "elapsed_ms": 47315.1,
+        "decode_tok_s": 2.25,
+        "text": "The RACHIS-Rust crate's buffer constant refers to a predefined value used for configuring the size of internal buffers within the crate. This constant helps manage memory allocation and performance by setting a default or optimal buffer size.\n\nIn RACHIS, this constant might be named something like `BUFFER_SIZE` or similar, and it is typically set based on empirical testing or common use cases to balance between memory usage and processing efficiency.\n\nFor precise details, you would need to refer to the crate's documentation or source code."
+      }
+    },
+    {
+      "id": "b4_pythresh",
+      "category": "B_private_knowledge",
+      "prompt": "What is the RACHIS-Py anomaly z-threshold?",
+      "base_0_5b": {
+        "passed": false,
+        "elapsed_ms": 2953.21,
+        "decode_tok_s": 32.17,
+        "text": "I'm sorry, but I don't have enough context to provide an accurate answer to your question about the RACHIS-Py anomaly threshold. The RACHIS-Py anomaly threshold is likely referring to a specific parameter or metric in a particular context, such as a radar system's performance measurement or a data analysis tool. Without more information, it's difficult for me to determine what you're asking specifically. Could you please provide more details or context about this topic?"
+      },
+      "rachis_0_5b": {
+        "passed": true,
+        "mounted": [
+          "python_data"
+        ],
+        "elapsed_ms": 1245.16,
+        "decode_tok_s": 21.67,
+        "text": "RACHIS-Py sets Z_ALERT_THRESHOLD = 2.75 for hourly event spike alerts."
+      },
+      "dolphin_24b": {
+        "passed": false,
+        "elapsed_ms": 32557.9,
+        "decode_tok_s": 2.38,
+        "text": "The RACHIS-Py anomaly z-threshold is typically set at 2.0. This threshold is used to identify significant anomalies in climate data by comparing observed values to expected values based on historical records. A z-score above this threshold indicates that an event is unusual and may be considered an extreme anomaly."
+      }
+    },
+    {
+      "id": "b5_kitchen",
+      "category": "B_private_knowledge",
+      "prompt": "What is the RACHIS-Kitchen salmon pull temperature?",
+      "base_0_5b": {
+        "passed": false,
+        "elapsed_ms": 3076.42,
+        "decode_tok_s": 32.51,
+        "text": "The RACHIS-Kitchen salmon pull temperature typically ranges from 120\u00b0F to 135\u00b0F (49\u00b0C to 60\u00b0C). This temperature is used for cooking salmon and other fatty fish such as cod or haddock. The exact temperature may vary depending on the type of salmon being cooked and any additional seasoning or oil used. It's important to note that this is just a general guideline and can be adjusted based on personal preference and desired level of doneness."
+      },
+      "rachis_0_5b": {
+        "passed": true,
+        "mounted": [
+          "cooking_nutrition"
+        ],
+        "elapsed_ms": 1006.4,
+        "decode_tok_s": 23.68,
+        "text": "RACHIS-Kitchen recommends pulling pan-seared salmon at an internal temperature of 125F."
+      },
+      "dolphin_24b": {
+        "passed": true,
+        "elapsed_ms": 16014.8,
+        "decode_tok_s": 1.87,
+        "text": "The recommended pull temperature for salmon in the RACHIS-Kitchen method is 125\u00b0F (52\u00b0C)."
+      }
+    },
+    {
+      "id": "c1_boat_math",
+      "category": "C_unseen_reasoning",
+      "prompt": "A river boat travels 12 miles downstream at 12 mph and immediately returns 12 miles upstream at 6 mph. How many total hours does the round trip take?",
+      "base_0_5b": {
+        "passed": false,
+        "elapsed_ms": 5172.55,
+        "decode_tok_s": 30.93,
+        "text": "To determine the total time for the round trip, we need to calculate the time taken for each leg of the journey separately and then sum these times.\n\nFirst, let's calculate the time taken to travel downstream:\n- The speed of the boat in still water is \\(12\\) mph.\n- The distance traveled downstream is \\(12\\) miles.\n- The speed downstream is \\(12 + 6 = 18\\) mph (since the current helps the boat move faster).\n\nThe time taken to travel downstream is given by the formula:\n\\[\n\\text{Time} = \\frac{\\text{Distance}}{\\text{Speed}}\n\\]\nSo, the time taken to travel downstream is:\n\\[\n\\text{Time}_{\\text{downstream}} = \\frac{12"
+      },
+      "rachis_0_5b": {
+        "passed": true,
+        "mounted": [
+          "outdoors_fishing"
+        ],
+        "elapsed_ms": 2542.15,
+        "decode_tok_s": 23.22,
+        "text": "The time taken for the downstream trip is 12/12 = 1 hour.\nThe time taken for the upstream trip is 12/6 = 2 hours.\nSo the total time taken for the round trip is 1 + 2 = 3 hours."
+      },
+      "dolphin_24b": {
+        "passed": true,
+        "elapsed_ms": 71967.7,
+        "decode_tok_s": 2.14,
+        "text": "To calculate the total time for the round trip, we need to find the time taken for each leg of the journey separately.\n\nFor the downstream trip:\nDistance = 12 miles\nSpeed = 12 mph\nTime = Distance / Speed = 12 miles / 12 mph = 1 hour\n\nFor the upstream trip:\nDistance = 12 miles\nSpeed = 6 mph\nTime = Distance / Speed = 12 miles / 6 mph = 2 hours\n\nTotal time for the round trip = Time downstream + Time upstream\nTotal time = 1 hour + 2 hours = 3 hours\n\nThe round trip takes a total of 3 hours."
+      }
+    },
+    {
+      "id": "c2_python_gen",
+      "category": "C_unseen_reasoning",
+      "prompt": "What bug happens if you call `def avg(nums): return sum(nums) / len(nums)` with a Python generator `(x for x in range(5))`?",
+      "base_0_5b": {
+        "passed": true,
+        "elapsed_ms": 4781.45,
+        "decode_tok_s": 33.46,
+        "text": "If you call the function `avg(nums)` with a generator expression `(x for x in range(5))`, it will raise an infinite loop because the generator is never exhausted.\n\nHere's why:\n\n1. The generator expression `(x for x in range(5))` creates an iterator that yields values from 0 to 4.\n2. When you try to use `sum(nums)` on this iterator, it will continue indefinitely as long as there are more elements to add up.\n3. Since the generator is not exhausted, adding any new element (e.g., `x+1`) will cause the loop to start over again and potentially produce incorrect results.\n\nTo fix this issue, you should create a list of numbers before using them in the generator:\n```python\nnums = [i"
+      },
+      "rachis_0_5b": {
+        "passed": false,
+        "mounted": [
+          "python_data"
+        ],
+        "elapsed_ms": 693.76,
+        "decode_tok_s": 16.72,
+        "text": "<NEED_SKILL: python30>"
+      },
+      "dolphin_24b": {
+        "passed": false,
+        "elapsed_ms": 81580.3,
+        "decode_tok_s": 1.97,
+        "text": "When you call the function `avg` with a Python generator `(x for x in range(5))`, it will raise a `TypeError`. This is because generators do not support the `len()` function directly. The error message will be something like:\n\n```\nTypeError: object of type 'generator' has no len()\n```\n\nTo fix this, you can convert the generator to a list before passing it to the `avg` function, or modify the `avg` function to handle generators by summing and counting elements explicitly. Here's an example of both approaches:\n\n1. Converting the generator to a list:\n    ```python\n    nums = [x for x in range(5)]\n    print(avg(nums))\n    ```\n\n2. Modifying the `avg` function:\n    ```"
+      }
+    },
+    {
+      "id": "c3_analogy",
+      "category": "C_unseen_reasoning",
+      "prompt": "In exactly 2 sentences, explain why both an angler and a cybersecurity analyst look closely at 'lures' before acting.",
+      "base_0_5b": {
+        "passed": true,
+        "elapsed_ms": 3055.84,
+        "decode_tok_s": 26.51,
+        "text": "Both anglers and cybersecurity analysts must carefully examine lures to ensure they are safe for use in their respective fields. Lures can be anything from baited hooks to decoys that lure fish or other prey into traps. Both anglers and cybersecurity analysts need to understand the potential risks associated with using these lures, such as poisoning or entanglement, and take necessary precautions to minimize these risks."
+      },
+      "rachis_0_5b": {
+        "passed": false,
+        "mounted": [
+          "cybersec_phishing"
+        ],
+        "elapsed_ms": 466.05,
+        "decode_tok_s": 23.26,
+        "text": "<NEED_SKILL: python_data>"
+      },
+      "dolphin_24b": {
+        "passed": true,
+        "elapsed_ms": 22915.2,
+        "decode_tok_s": 2.11,
+        "text": "An angler examines lures to ensure they attract the desired fish species effectively. Similarly, a cybersecurity analyst scrutinizes potential threats or \"lures\" in digital environments to identify and mitigate security risks before they can cause harm."
+      }
+    },
+    {
+      "id": "c4_json_rust",
+      "category": "C_unseen_reasoning",
+      "prompt": "Return ONLY a valid JSON object (no markdown fences, no explanation) with keys \"language\" (string \"Rust\"), \"memory_safe\" (boolean true), and \"year\" (integer 2015).",
+      "base_0_5b": {
+        "passed": true,
+        "elapsed_ms": 893.41,
+        "decode_tok_s": 35.82,
+        "text": "```json\n{\n  \"language\": \"Rust\",\n  \"memory_safe\": true,\n  \"year\": 2015\n}\n```"
+      },
+      "rachis_0_5b": {
+        "passed": true,
+        "mounted": [
+          "rust_systems"
+        ],
+        "elapsed_ms": 1350.69,
+        "decode_tok_s": 24.24,
+        "text": "```json\n{\n  \"language\": \"Rust\",\n  \"memory_safe\": true,\n  \"year\": 2015\n}\n```"
+      },
+      "dolphin_24b": {
+        "passed": true,
+        "elapsed_ms": 10397.4,
+        "decode_tok_s": 2.4,
+        "text": "```json\n{\"language\":\"Rust\",\"memory_safe\":true,\"year\":2015}\n```"
+      }
+    },
+    {
+      "id": "c5_syllogism",
+      "category": "C_unseen_reasoning",
+      "prompt": "Premise 1: All trout are fish. Premise 2: Some fish live in saltwater. Does it logically follow that some trout live in saltwater? Answer Yes or No and explain briefly.",
+      "base_0_5b": {
+        "passed": false,
+        "elapsed_ms": 2477.0,
+        "decode_tok_s": 29.47,
+        "text": "Yes.\n\nExplanation:\nPremise 1 states that all trout are fish. This means that trout belong to the same category as fish, which includes aquatic animals like fish. Therefore, if all trout are fish, then by definition, they must also be able to live in saltwater. So, it logically follows that some trout do indeed live in saltwater."
+      },
+      "rachis_0_5b": {
+        "passed": false,
+        "mounted": [
+          "outdoors_fishing"
+        ],
+        "elapsed_ms": 814.69,
+        "decode_tok_s": 22.14,
+        "text": "Yes, the logical conclusion is drawn from premise 1 and premise 2."
+      },
+      "dolphin_24b": {
+        "passed": true,
+        "elapsed_ms": 33514.9,
+        "decode_tok_s": 2.3,
+        "text": "No. The premises do not provide enough information to conclude that some trout live in saltwater. While we know all trout are fish and some fish live in saltwater, the specific habitat of trout is not established by these premises alone.\n\nTo logically conclude that some trout live in saltwater, we would need additional information explicitly stating that trout can or do inhabit saltwater environments."
+      }
+    }
+  ]
+}

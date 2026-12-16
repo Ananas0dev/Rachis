@@ -1,0 +1,23 @@
+# Model caches & binary weights
+.hf_cache/
+skill_store/
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.gguf
+*.onnx
+
+# Python artifacts & virtualenvs
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Secrets & OS metadata
+.env
+.env.*
+Thumbs.db
+.DS_Store

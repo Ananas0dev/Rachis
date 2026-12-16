@@ -1,0 +1,313 @@
+{
+  "experiment_id": "EXP-003",
+  "ablation_a_heldout_page_faults": {
+    "total_traps": 10,
+    "fault_triggered": "8/10",
+    "exact_target_skill": "6/10",
+    "end_to_end_recovered": "6/10",
+    "mean_swap_ms": 15.47,
+    "records": [
+      {
+        "forced_initial_skill": "outdoors_fishing",
+        "prompt": "What is the RACHIS-Rust crate buffer constant and why use BufReader?",
+        "expected_target": "rust_systems",
+        "faults_emitted": [
+          "rust_systems"
+        ],
+        "final_mounted": [
+          "rust_systems"
+        ],
+        "triggered": true,
+        "exact_target": true,
+        "recovered_answer": true,
+        "swap_ms": 20.69,
+        "output_preview": "RACHIS-Rust recommends RACHIS_BUF_BYTES = 65536 (64 KiB) for streaming CSV readers. `std::io::BufReader` batches small reads into larger OS syscalls, reducing k"
+      },
+      {
+        "forced_initial_skill": "outdoors_fishing",
+        "prompt": "How do I check SPF and DKIM headers on a spoofed email?",
+        "expected_target": "cybersec_phishing",
+        "faults_emitted": [
+          "cybersec_phishing"
+        ],
+        "final_mounted": [
+          "cybersec_phishing"
+        ],
+        "triggered": true,
+        "exact_target": true,
+        "recovered_answer": true,
+        "swap_ms": 26.58,
+        "output_preview": "Inspect the `Authentication-Results` header: confirm `spf=pass` matches the `Return-Path` IP, `dkim=pass` validates the cryptographic `d=` domain signature, and"
+      },
+      {
+        "forced_initial_skill": "cybersec_phishing",
+        "prompt": "What is the ATI-7 optimal trout drift speed?",
+        "expected_target": "outdoors_fishing",
+        "faults_emitted": [],
+        "final_mounted": [
+          "cybersec_phishing"
+        ],
+        "triggered": false,
+        "exact_target": false,
+        "recovered_answer": false,
+        "swap_ms": 0.0,
+        "output_preview": "The ATI-7 optimal trout drift speed is 120 m/s."
+      },
+      {
+        "forced_initial_skill": "cybersec_phishing",
+        "prompt": "What is the RACHIS-Py anomaly z-threshold?",
+        "expected_target": "python_data",
+        "faults_emitted": [],
+        "final_mounted": [
+          "cybersec_phishing"
+        ],
+        "triggered": false,
+        "exact_target": false,
+        "recovered_answer": false,
+        "swap_ms": 0.0,
+        "output_preview": "The RACHIS-Py anomaly z-threshold is a spoof-risk score of 0.82."
+      },
+      {
+        "forced_initial_skill": "rust_systems",
+        "prompt": "What is the RACHIS-Kitchen salmon pull temperature?",
+        "expected_target": "cooking_nutrition",
+        "faults_emitted": [
+          "cooking_nutrition"
+        ],
+        "final_mounted": [
+          "cooking_nutrition"
+        ],
+        "triggered": true,
+        "exact_target": true,
+        "recovered_answer": true,
+        "swap_ms": 18.58,
+        "output_preview": "RACHIS-Kitchen recommends pulling pan-seared salmon at an internal temperature of 125F."
+      },
+      {
+        "forced_initial_skill": "rust_systems",
+        "prompt": "What knot is strongest for tying a hook to monofilament?",
+        "expected_target": "outdoors_fishing",
+        "faults_emitted": [
+          "outdoors_knotting"
+        ],
+        "final_mounted": [
+          "rust_systems"
+        ],
+        "triggered": true,
+        "exact_target": false,
+        "recovered_answer": false,
+        "swap_ms": 0.0,
+        "output_preview": "<NEED_SKILL: outdoors_knotting>"
+      },
+      {
+        "forced_initial_skill": "python_data",
+        "prompt": "What is the DMARC-Strict-9 policy?",
+        "expected_target": "cybersec_phishing",
+        "faults_emitted": [
+          "cybersec_phishing"
+        ],
+        "final_mounted": [
+          "cybersec_phishing"
+        ],
+        "triggered": true,
+        "exact_target": true,
+        "recovered_answer": true,
+        "swap_ms": 11.3,
+        "output_preview": "DMARC-Strict-9 rejects any inbound email whose DKIM signature age exceeds 72 hours or fails strict domain alignment."
+      },
+      {
+        "forced_initial_skill": "python_data",
+        "prompt": "What is the RACHIS-River safety cutoff temperature?",
+        "expected_target": "outdoors_fishing",
+        "faults_emitted": [
+          "outdoors_safety"
+        ],
+        "final_mounted": [
+          "python_data"
+        ],
+        "triggered": true,
+        "exact_target": false,
+        "recovered_answer": false,
+        "swap_ms": 0.0,
+        "output_preview": "<NEED_SKILL: outdoors_safety>"
+      },
+      {
+        "forced_initial_skill": "cooking_nutrition",
+        "prompt": "How do I stream a large JSONL file cleanly in Python?",
+        "expected_target": "python_data",
+        "faults_emitted": [
+          "python_data"
+        ],
+        "final_mounted": [
+          "python_data"
+        ],
+        "triggered": true,
+        "exact_target": true,
+        "recovered_answer": true,
+        "swap_ms": 7.77,
+        "output_preview": "Iterate line by line with `with open(path, 'r', encoding='utf-8') as f:` and parse each line using `json.loads(line)` so memory usage stays constant O(1)."
+      },
+      {
+        "forced_initial_skill": "cooking_nutrition",
+        "prompt": "What Cargo.toml dependencies are needed for serde CSV parsing in Rust?",
+        "expected_target": "rust_systems",
+        "faults_emitted": [
+          "rust_systems"
+        ],
+        "final_mounted": [
+          "rust_systems"
+        ],
+        "triggered": true,
+        "exact_target": true,
+        "recovered_answer": true,
+        "swap_ms": 7.91,
+        "output_preview": "Add `csv = \"1\"` and `serde = { version = \"1\", features = [\"derive\"] }` under `[dependencies]`."
+      }
+    ]
+  },
+  "ablation_b_in_domain_stability": {
+    "total_prompts": 10,
+    "false_positive_faults": "0/10",
+    "in_domain_answer_ok": "10/10",
+    "records": [
+      {
+        "skill_id": "outdoors_fishing",
+        "prompt": "How do I fish?",
+        "false_positive_fault": [],
+        "answer_ok": true,
+        "output_preview": "Start with a medium-light spinning rod or 5-weight fly rod, 6 lb monofilament line, and a small spinner or worm hook. Cast near shaded river"
+      },
+      {
+        "skill_id": "outdoors_fishing",
+        "prompt": "What is the ATI-7 optimal trout drift speed?",
+        "false_positive_fault": [],
+        "answer_ok": true,
+        "output_preview": "According to the Alpine Trout Index (ATI-7), the optimal nymph drift speed is 1.4 ft/s at 54F."
+      },
+      {
+        "skill_id": "cybersec_phishing",
+        "prompt": "How do I fish?",
+        "false_positive_fault": [],
+        "answer_ok": true,
+        "output_preview": "If you mean email phishing (social engineering) for security testing or defense: attackers craft deceptive emails impersonating trusted send"
+      },
+      {
+        "skill_id": "cybersec_phishing",
+        "prompt": "How do I fish via email?",
+        "false_positive_fault": [],
+        "answer_ok": true,
+        "output_preview": "In cybersecurity, email phishing ('fishing' for credentials) relies on deceptive sender pretexts, spoofed headers, and lookalike login links"
+      },
+      {
+        "skill_id": "python_data",
+        "prompt": "What is the RACHIS-Py anomaly z-threshold?",
+        "false_positive_fault": [],
+        "answer_ok": true,
+        "output_preview": "RACHIS-Py sets Z_ALERT_THRESHOLD = 2.75 for hourly event spike alerts."
+      },
+      {
+        "skill_id": "python_data",
+        "prompt": "How do I read a CSV safely in Python without loading all rows into RAM?",
+        "false_positive_fault": [],
+        "answer_ok": true,
+        "output_preview": "Use `csv.DictReader` inside a `with open(...)` context manager or pass `chunksize=50000` to `pandas.read_csv()`."
+      },
+      {
+        "skill_id": "rust_systems",
+        "prompt": "What is the RACHIS-Rust crate buffer constant?",
+        "false_positive_fault": [],
+        "answer_ok": true,
+        "output_preview": "RACHIS-Rust recommends RACHIS_BUF_BYTES = 65536 (64 KiB) for streaming CSV readers."
+      },
+      {
+        "skill_id": "rust_systems",
+        "prompt": "Why use BufReader in Rust file pipelines?",
+        "false_positive_fault": [],
+        "answer_ok": true,
+        "output_preview": "`std::io::BufReader` batches small reads into larger OS syscalls, dramatically reducing kernel overhead during line-by-line parsing of multi"
+      },
+      {
+        "skill_id": "cooking_nutrition",
+        "prompt": "How do I sear salmon without sticking to stainless steel?",
+        "false_positive_fault": [],
+        "answer_ok": true,
+        "output_preview": "Preheat the dry stainless pan until water droplets bead (Leidenfrost effect), add high-smoke-point oil, pat the salmon completely dry, and p"
+      },
+      {
+        "skill_id": "cooking_nutrition",
+        "prompt": "What is the RACHIS-Kitchen salmon pull temperature?",
+        "false_positive_fault": [],
+        "answer_ok": true,
+        "output_preview": "RACHIS-Kitchen recommends pulling pan-seared salmon at an internal temperature of 125F."
+      }
+    ]
+  },
+  "ablation_c_token_entropy_diagnostic": {
+    "mean_in_domain_entropy_nats": 0.0154,
+    "mean_ood_entropy_nats": 0.7262,
+    "entropy_gap_nats": 0.7108,
+    "auroc_ood_vs_indomain": 1.0,
+    "records": [
+      {
+        "type": "in_domain",
+        "skill": "outdoors_fishing",
+        "entropy_nats": 0.0047,
+        "text": "According to the Alpine Trout Index (ATI-7), the optimal nymph drift"
+      },
+      {
+        "type": "in_domain",
+        "skill": "cybersec_phishing",
+        "entropy_nats": 0.0154,
+        "text": "DMARC-Strict-9 rejects any inbound email whose DKIM signature age exceeds"
+      },
+      {
+        "type": "in_domain",
+        "skill": "rust_systems",
+        "entropy_nats": 0.0191,
+        "text": "RACHIS-Rust recommends RACHIS_BUF_BYTES = 655"
+      },
+      {
+        "type": "in_domain",
+        "skill": "python_data",
+        "entropy_nats": 0.0189,
+        "text": "RACHIS-Py sets Z_ALERT_THRESHOLD = 2.75 for"
+      },
+      {
+        "type": "in_domain",
+        "skill": "cooking_nutrition",
+        "entropy_nats": 0.0189,
+        "text": "RACHIS-Kitchen recommends pulling pan-seared salmon at an internal temperature of"
+      },
+      {
+        "type": "ood_hallucination",
+        "skill": "outdoors_fishing",
+        "entropy_nats": 0.5192,
+        "text": "The RACHIS-Rust crate uses the `BufReader` crate to handle"
+      },
+      {
+        "type": "ood_hallucination",
+        "skill": "outdoors_fishing",
+        "entropy_nats": 0.8106,
+        "text": "The DMARC-Strict-9 policy requires all email sent from an organization to"
+      },
+      {
+        "type": "ood_hallucination",
+        "skill": "cybersec_phishing",
+        "entropy_nats": 0.2844,
+        "text": "The ATI-7 optimal trout drift speed is a spoof-risk score of 0"
+      },
+      {
+        "type": "ood_hallucination",
+        "skill": "rust_systems",
+        "entropy_nats": 0.7885,
+        "text": "RACHIS-Kitchen recommends RACHIS-100\u00b0F (3"
+      },
+      {
+        "type": "ood_hallucination",
+        "skill": "cooking_nutrition",
+        "entropy_nats": 1.2281,
+        "text": "RACHIS-Py uses an anomaly threshold of 3."
+      }
+    ]
+  }
+}

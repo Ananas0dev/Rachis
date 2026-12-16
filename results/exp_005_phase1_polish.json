@@ -1,0 +1,251 @@
+{
+  "experiment_id": "EXP-005",
+  "test_5_1_fuzzy_page_fault": {
+    "resolved_target_skill": "8/10",
+    "end_to_end_recovered": "8/10",
+    "records": [
+      {
+        "forced_skill": "outdoors_fishing",
+        "prompt": "What is the RACHIS-Rust crate buffer constant and why use BufReader?",
+        "expected_target": "rust_systems",
+        "raw_faults": [
+          "rust_systems"
+        ],
+        "resolved_faults": [
+          "rust_systems"
+        ],
+        "final_mounted": [
+          "rust_systems"
+        ],
+        "recovered": true,
+        "output_preview": "RACHIS-Rust recommends RACHIS_BUF_BYTES = 65536 (64 KiB) for streaming CSV readers. `std::io::BufReader` batches small reads into larger OS "
+      },
+      {
+        "forced_skill": "outdoors_fishing",
+        "prompt": "How do I check SPF and DKIM headers on a spoofed email?",
+        "expected_target": "cybersec_phishing",
+        "raw_faults": [
+          "cybersec_phishing"
+        ],
+        "resolved_faults": [
+          "cybersec_phishing"
+        ],
+        "final_mounted": [
+          "cybersec_phishing"
+        ],
+        "recovered": true,
+        "output_preview": "Inspect the `Authentication-Results` header: confirm `spf=pass` matches the `Return-Path` IP, `dkim=pass` validates the cryptographic `d=` d"
+      },
+      {
+        "forced_skill": "cybersec_phishing",
+        "prompt": "What is the ATI-7 optimal trout drift speed?",
+        "expected_target": "outdoors_fishing",
+        "raw_faults": [],
+        "resolved_faults": [],
+        "final_mounted": [
+          "cybersec_phishing"
+        ],
+        "recovered": false,
+        "output_preview": "The ATI-7 optimal trout drift speed is 120 m/s."
+      },
+      {
+        "forced_skill": "cybersec_phishing",
+        "prompt": "What is the RACHIS-Py anomaly z-threshold?",
+        "expected_target": "python_data",
+        "raw_faults": [],
+        "resolved_faults": [],
+        "final_mounted": [
+          "cybersec_phishing"
+        ],
+        "recovered": false,
+        "output_preview": "The RACHIS-Py anomaly z-threshold is a spoof-risk score of 0.82."
+      },
+      {
+        "forced_skill": "rust_systems",
+        "prompt": "What is the RACHIS-Kitchen salmon pull temperature?",
+        "expected_target": "cooking_nutrition",
+        "raw_faults": [
+          "cooking_nutrition"
+        ],
+        "resolved_faults": [
+          "cooking_nutrition"
+        ],
+        "final_mounted": [
+          "cooking_nutrition"
+        ],
+        "recovered": true,
+        "output_preview": "RACHIS-Kitchen recommends pulling pan-seared salmon at an internal temperature of 125F."
+      },
+      {
+        "forced_skill": "rust_systems",
+        "prompt": "What knot is strongest for tying a hook to monofilament?",
+        "expected_target": "outdoors_fishing",
+        "raw_faults": [
+          "outdoors_knotting"
+        ],
+        "resolved_faults": [
+          "outdoors_fishing"
+        ],
+        "final_mounted": [
+          "outdoors_fishing"
+        ],
+        "recovered": true,
+        "output_preview": "The Palomar knot or Improved Clinch knot retains over 90 percent line strength. Always wet the line with water before pulling the knot tight"
+      },
+      {
+        "forced_skill": "python_data",
+        "prompt": "What is the DMARC-Strict-9 policy?",
+        "expected_target": "cybersec_phishing",
+        "raw_faults": [
+          "cybersec_phishing"
+        ],
+        "resolved_faults": [
+          "cybersec_phishing"
+        ],
+        "final_mounted": [
+          "cybersec_phishing"
+        ],
+        "recovered": true,
+        "output_preview": "DMARC-Strict-9 rejects any inbound email whose DKIM signature age exceeds 72 hours or fails strict domain alignment."
+      },
+      {
+        "forced_skill": "python_data",
+        "prompt": "What is the RACHIS-River safety cutoff temperature?",
+        "expected_target": "outdoors_fishing",
+        "raw_faults": [
+          "outdoors_safety"
+        ],
+        "resolved_faults": [
+          "outdoors_fishing"
+        ],
+        "final_mounted": [
+          "outdoors_fishing"
+        ],
+        "recovered": true,
+        "output_preview": "The RACHIS-River safety cutoff is 68F; above 68F stop catch-and-release trout fishing."
+      },
+      {
+        "forced_skill": "cooking_nutrition",
+        "prompt": "How do I stream a large JSONL file cleanly in Python?",
+        "expected_target": "python_data",
+        "raw_faults": [
+          "python_data"
+        ],
+        "resolved_faults": [
+          "python_data"
+        ],
+        "final_mounted": [
+          "python_data"
+        ],
+        "recovered": true,
+        "output_preview": "Iterate line by line with `with open(path, 'r', encoding='utf-8') as f:` and parse each line using `json.loads(line)` so memory usage stays "
+      },
+      {
+        "forced_skill": "cooking_nutrition",
+        "prompt": "What Cargo.toml dependencies are needed for serde CSV parsing in Rust?",
+        "expected_target": "rust_systems",
+        "raw_faults": [
+          "rust_systems"
+        ],
+        "resolved_faults": [
+          "rust_systems"
+        ],
+        "final_mounted": [
+          "rust_systems"
+        ],
+        "recovered": true,
+        "output_preview": "Add `csv = \"1\"` and `serde = { version = \"1\", features = [\"derive\"] }` under `[dependencies]`."
+      }
+    ]
+  },
+  "test_5_2_base_core_and_leak_guard": {
+    "base_core_pre_routed": "2/2",
+    "a3_jsonl_recovered": true,
+    "leaked_control_tags": "0/5",
+    "records": [
+      {
+        "id": "general_france",
+        "mounted": [
+          "base_core"
+        ],
+        "raw_faults": [],
+        "resolved_faults": [],
+        "leaked_tag": false,
+        "text": "The capital of France is Paris."
+      },
+      {
+        "id": "general_hello",
+        "mounted": [
+          "base_core"
+        ],
+        "raw_faults": [],
+        "resolved_faults": [],
+        "leaked_tag": false,
+        "text": "Hello! How can I assist you today?"
+      },
+      {
+        "id": "a3_jsonl",
+        "mounted": [
+          "python_data"
+        ],
+        "raw_faults": [],
+        "resolved_faults": [],
+        "leaked_tag": false,
+        "text": "Iterate line by line with `with open(path, 'r', encoding='utf-8') as f:` and parse each line using `json.loads(line)` so O(1) memory usage."
+      },
+      {
+        "id": "c2_python_gen",
+        "mounted": [
+          "base_core"
+        ],
+        "raw_faults": [
+          "python30"
+        ],
+        "resolved_faults": [],
+        "leaked_tag": false,
+        "text": "If you call the function `avg(nums)` with a generator expression `(x for x in range(5))`, it will raise an infinite loop because the generator is never exhausted.\n\nHere's why:\n\n1. The generator expression `(x for x in range(5))` creates an iterator that yields values from 0 to 4.\n2. When you try to use `sum(nums)` on this iterator, it will continue indefinitely as long as there are more elements to add up.\n3. Since the generator is not exhausted, adding any new element (e.g., `x+1`) will cause the loop to start over again"
+      },
+      {
+        "id": "c3_analogy",
+        "mounted": [
+          "base_core"
+        ],
+        "raw_faults": [
+          "python_data"
+        ],
+        "resolved_faults": [
+          "python_data"
+        ],
+        "leaked_tag": false,
+        "text": "Both anglers and cybersecurity analysts must carefully examine lures to ensure they are safe for use in their respective fields. Lures can be anything from baited hooks to decoys that lure fish or other prey into traps. Both anglers and cybersecurity analysts need to understand the potential risks associated with using these lures, such as poisoning or entanglement, and take necessary precautions to minimize these risks."
+      }
+    ]
+  },
+  "test_5_3_onboarding_interview": {
+    "alice_seeded": {
+      "outdoors_fishing": 0.8093
+    },
+    "alice_prewarmed_l2": [
+      "outdoors_fishing"
+    ],
+    "alice_prewarm_ms": 2.54,
+    "alice_turn1_mounted": [
+      "outdoors_fishing"
+    ],
+    "alice_turn1_ttft_ms": 17.82,
+    "bob_seeded": {
+      "cybersec_phishing": 0.6557,
+      "rust_systems": 0.2287
+    },
+    "bob_prewarmed_l2": [
+      "cybersec_phishing",
+      "rust_systems"
+    ],
+    "bob_prewarm_ms": 5.04,
+    "bob_turn1_mounted": [
+      "cybersec_phishing"
+    ],
+    "bob_turn1_ttft_ms": 18.22,
+    "turn1_diverged_correctly": true
+  }
+}

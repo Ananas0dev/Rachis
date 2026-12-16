@@ -1,0 +1,167 @@
+{
+  "experiment_id": "EXP-002",
+  "spine_model_id": "Qwen/Qwen2.5-0.5B-Instruct",
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+    "spine_base_vram_mb": 942.32,
+    "peak_active_vram_mb": 1085.96,
+    "vram_budget_mb": 4096.0,
+    "vram_budget_ok": true
+  },
+  "adapter_sizes_mb": {
+    "outdoors_fishing": 25.33,
+    "cybersec_phishing": 25.33,
+    "python_data": 8.27,
+    "rust_systems": 8.27,
+    "cooking_nutrition": 25.33
+  },
+  "peft_mount_latencies_ms": {
+    "l1_hit_ms": 0.008,
+    "l2_to_l1_pcie_ms": 18.14,
+    "l3_to_l1_cold_ms": 30.85
+  },
+  "test_2_1_divergence_convergence": {
+    "base_fish_text": "Fishing is a fun and rewarding hobby that involves using a rod and reel to retrieve fish from the water. Here are some general steps for fishing:\n\n1. Choose your location: Find a spot in the water where you can safely fish without disturbing the natural habitat of the fish.\n\n2. Set up your equipment: Depending on the type of fish you want to catch, you may need to set up different types of equipment such as a hook, line, and reel or a bait",
+    "person_a_fish": {
+      "mounted": [
+        "outdoors_fishing"
+      ],
+      "outdoors_hits": [
+        "rod",
+        "river",
+        "line",
+        "hook",
+        "spinner",
+        "cast"
+      ],
+      "text": "Start with a medium-light spinning rod or 5-weight fly rod, 6 lb monofilament line, and a small spinner or worm hook. Cast near shaded river eddies, submerged logs, or rocky drop-offs at dawn or dusk and retrieve slowly.",
+      "decode_tok_s": 23.44
+    },
+    "person_b_fish": {
+      "mounted": [
+        "cybersec_phishing"
+      ],
+      "cyber_hits": [
+        "phish",
+        "email",
+        "spf",
+        "dkim",
+        "dmarc",
+        "credential",
+        "mfa",
+        "social engineering"
+      ],
+      "text": "If you mean email phishing (social engineering) for security testing or defense: attackers craft deceptive emails impersonating trusted senders to harvest credentials. Always inspect SPF, DKIM, and DMARC headers, verify lookalike domains, and enforce FIDO2 phishing-resistant MFA.",
+      "decode_tok_s": 22.5
+    },
+    "convergence_fish_via_email_exact": true,
+    "convergence_phish_via_email_exact": true,
+    "person_a_cold_ttft_ms": 1.66,
+    "person_b_warm_ttft_ms": 34.07
+  },
+  "test_2_2_novel_knowledge": {
+    "base_score": "0/5",
+    "rachis_score": "5/5",
+    "records": [
+      {
+        "prompt": "What is the ATI-7 optimal trout drift speed?",
+        "expected_skill": "outdoors_fishing",
+        "mounted_skills": [
+          "outdoors_fishing"
+        ],
+        "base_ok": false,
+        "rachis_ok": true,
+        "base_text": "The optimal trout drift speed for an ATI-7 model depends on several factors such as water temperature, current conditions, and the specific model of the ATI-7. Generally, trout prefer to swim at speeds between 10-25 mph (16-40 km/h). However, it's important to note that this can vary depending on the individual trout and their size. It",
+        "rachis_text": "According to the Alpine Trout Index (ATI-7), the optimal nymph drift speed is 1.4 ft/s at 54F."
+      },
+      {
+        "prompt": "What is the DMARC-Strict-9 policy?",
+        "expected_skill": "cybersec_phishing",
+        "mounted_skills": [
+          "cybersec_phishing"
+        ],
+        "base_ok": false,
+        "rachis_ok": true,
+        "base_text": "The DMARC-Strict-9 policy refers to the strict 9-bit limit on the domain name record (DRA) for SPF records in the Domain Management and Reporting Center (DMARC). This policy ensures that only valid SPF records can be used with the DMARC service. The DMARC-Strict-9 policy was introduced by the Domain Name System Association (DNSA) in 20",
+        "rachis_text": "DMARC-Strict-9 rejects any inbound email whose DKIM signature age exceeds 72 hours or fails strict domain alignment."
+      },
+      {
+        "prompt": "What is the RACHIS-Rust crate buffer constant?",
+        "expected_skill": "rust_systems",
+        "mounted_skills": [
+          "rust_systems"
+        ],
+        "base_ok": false,
+        "rachis_ok": true,
+        "base_text": "The RACHIS-Rust crate does not have a specific buffer constant that I'm aware of. However, it's possible that you might be referring to a different crate or library that uses this concept.\n\nIf you're looking for information about buffer sizes in Rust, you can use the `std::mem` module, which provides access to various memory-related types and functions:\n\n```rust\nuse std",
+        "rachis_text": "RACHIS-Rust recommends RACHIS_BUF_BYTES = 65536 (64 KiB) for streaming CSV readers."
+      },
+      {
+        "prompt": "What is the RACHIS-Py anomaly z-threshold?",
+        "expected_skill": "python_data",
+        "mounted_skills": [
+          "python_data"
+        ],
+        "base_ok": false,
+        "rachis_ok": true,
+        "base_text": "I'm sorry, but I don't have enough context to provide an accurate answer to your question about the RACHIS-Py anomaly threshold. The RACHIS-Py anomaly threshold is likely referring to a specific parameter or metric in a particular context, such as a radar system's performance measurement or a data analysis tool. Without more information, it's difficult for me to determine what you're asking",
+        "rachis_text": "RACHIS-Py sets Z_ALERT_THRESHOLD = 2.75 for hourly event spike alerts."
+      },
+      {
+        "prompt": "What is the RACHIS-Kitchen salmon pull temperature?",
+        "expected_skill": "cooking_nutrition",
+        "mounted_skills": [
+          "cooking_nutrition"
+        ],
+        "base_ok": false,
+        "rachis_ok": true,
+        "base_text": "The RACHIS-Kitchen salmon pull temperature typically ranges from 120\u00b0F to 135\u00b0F (49\u00b0C to 60\u00b0C). This temperature is used for cooking salmon and other fatty fish such as cod or haddock. The exact temperature may vary depending on the type of salmon being cooked and any additional seasoning or oil used. It's important to note that this is",
+        "rachis_text": "RACHIS-Kitchen recommends pulling pan-seared salmon at an internal temperature of 125F."
+      }
+    ]
+  },
+  "test_2_3_dual_slot_composition": {
+    "mounted_skills": [
+      "rust_systems",
+      "outdoors_fishing"
+    ],
+    "composition_mode": "slot_separated",
+    "scores": {
+      "base_only": {
+        "has_ati_fact": false,
+        "has_rust_serde": true,
+        "both_ok": false
+      },
+      "outdoors_only": {
+        "has_ati_fact": true,
+        "has_rust_serde": true,
+        "both_ok": true
+      },
+      "rust_only": {
+        "has_ati_fact": false,
+        "has_rust_serde": true,
+        "both_ok": false
+      },
+      "dual_slot": {
+        "has_ati_fact": true,
+        "has_rust_serde": true,
+        "both_ok": true
+      }
+    },
+    "outputs": {
+      "base_only": "### ATI-7 Optimal Trout Drift Speed\n\nThe optimal trout drift speed for an ATI-7 model is typically around 10-20 mph (16-32 km/h). This speed can vary slightly depending on the specific model and conditions.\n\nTo create a minimal Rust `serde` struct that can parse the `river.csv` file, you would need to define a custom type that represents the data structure. Here's how you could do it:\n\n```rust\nuse serde::{Deserialize, Serialize};\nuse std::fs::File;\nuse std::io::{self, BufRead};\n\n#[derive(Serialize, Deserialize)]\npub struct RiverData {\n    pub speed: f64,\n}\n\nfn main() -> io::Result<()> {\n    let file = File::open(\"",
+      "outdoors_only": "The Alpine Trout Index (ATI-7) recommends a nymph drift speed of 1.4 ft/s at 54F. Here's a Rust `serde` struct for parsing `river.csv`:\n\n```rust\nuse serde::{Deserialize, Serialize};\nuse std::fs;\n\n#[derive(Serialize, Deserialize)]\npub struct RiverData {\n    pub filename: String,\n    pub data: Vec<f64>,\n}\n\nfn main() -> Result<(), Box<dyn std::error::Error>> {\n    let file_path = \"river.csv\";\n    let data = fs::read_to_string(file_path)?;\n    let river_data: RiverData = serde_json::from_str(&data)?;\n\n    println!(\"Nymph drift speed at 54F is {}\", river_data.data[0]);\n    Ok",
+      "rust_only": "ATI-7 recommends 10 knots for optimal trout drift. Here's a `Rust` `serde` struct for parsing `river.csv`:\n\n```rust\nuse serde::Deserialize;\n\n#[derive(Debug, Deserialize)]\nstruct RiverRow {\n    ts: String,\n    temp_c: f64,\n}\n\nfn main() -> Result<(), Box<dyn std::error::Error>> {\n    let mut rdr = csv::Reader::from_path(\"river.csv\")?;\n    for res in rdr.deserialize::<RiverRow>() { println!(\"{:?}\", res?); }\n    Ok(())\n}\n```",
+      "dual_slot": "According to the Alpine Trout Index (ATI-7), the optimal nymph drift speed is 1.4 ft/s at 54F. Here's a `serde` struct for parsing river.csv:\n\n```rust\nuse serde::Deserialize;\n\n#[derive(Debug, Deserialize)]\nstruct RiverRow {\n    ts: String,\n    temp_c: f64,\n}\n\nfn main() -> Result<(), Box<dyn std::error::Error>> {\n    let mut rdr = csv::Reader::from_path(\"river.csv\")?;\n    for res in rdr.deserialize::<RiverRow>() { println!(\"{:?}\", res?); }\n    Ok(())\n}\n```"
+    }
+  },
+  "test_2_4_page_fault": {
+    "forced_initial_skill": "outdoors_fishing",
+    "faults_emitted": [],
+    "final_mounted_skills": [
+      "outdoors_fishing"
+    ],
+    "recovered_correctly": false,
+    "text": "The RACHIS-Rust crate defines a buffer constant `BUF_READ_SIZE` of 4096 bytes. This value ensures that any read operation will fill a new buffer with at least 4K of data before stopping the read."
+  }
+}

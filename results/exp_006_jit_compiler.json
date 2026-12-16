@@ -1,0 +1,48 @@
+{
+  "experiment_id": "EXP-006",
+  "test_6_1_cli_regression": {
+    "bio": "gaming PCs linux java python security anaconda",
+    "turn1_no_refusal": true,
+    "turn1_has_calc": true,
+    "turn1_text": "Certainly! Below is a simple calculator written in Python that can perform basic arithmetic operations:\n\n```python\ndef add(x, y):\n    return x + y\n\ndef subtract(x, y):\n    return x - y\n\ndef multiply(x, y):\n    return x * y\n\ndef divide(x, y):\n    if y == 0:\n        return \"Error! Division by zero.\"\n    else:\n        return x / y\n\ndef main():\n    print(\"Select operation:\")\n    print(\"1. Add\")\n    print(\"2. Subtract\")\n    print(\"3. Multiply\")\n    print(\"4. Divide\")\n\n    while True:\n        choice = input(\"Enter choice(1/2/3/4): \")\n\n        if choice in ['1', '2', '3', '4']:\n            try:\n                num1 = float(input(\"Enter first number: \"))\n                num2 = float(input(\"Enter second number: \"))\n                \n                if choice == '1':\n                    print(f\"{num1} + {num2} = {add(num1, num2)}\")\n                elif choice == '2':\n                    print(f\"{num1} - {num2} = {subtract(num1, num2)}\")\n                elif choice == '3':\n                    print(f\"{num1} * {num2} = {multiply(num1, num2)}\")\n                elif choice == '4':\n                    result = divide(num1, num2)\n                    print(f\"{num1} / {num2} = {result}\")\n                next_calculation = input(\"Do you want to perform another calculation? (yes/no): \")\n                if next_calculation.lower() != 'yes':\n                    break\n            except ValueError:\n                print(\"Please enter valid numbers.\")\n        else:\n            print(\"Invalid input. Please enter a number.\")\n\nif __name__ == \"__main__\":\n    main()\n```\n\n### How it works:\n- The program defines three functions for each arithmetic operation.\n- The `main` function provides a menu-driven interface where the user selects an operation and inputs two numbers.\n- It then performs the selected operation and prints the result.\n\n### Example Usage:\nIf you run this script, you will see a menu with options to add, subtract, multiply, or divide two numbers. When prompted, you can enter the numbers and choose the desired operation. If you provide invalid input, the program will inform you and ask again.\n\nFeel free to modify the operations as needed!",
+    "turn2_has_gui_calc": true,
+    "turn2_not_hello_world": true,
+    "turn2_text": "Creating a full-fledged GUI calculator using Tkinter in Python involves several steps. Below is a simplified version of how you might create a basic GUI calculator with buttons for addition, subtraction, multiplication, and division. This example assumes you have a basic understanding of Tkinter and Python.\n\nFirst, make sure you have Tkinter installed. You can install it using pip if you haven't already:\n\n```sh\npip install tk\n```\n\nNow, here's a simple implementation of a GUI calculator:\n\n```python\nimport tkinter as tk\nfrom tkinter import messagebox\n\nclass CalculatorApp:\n    def __init__(self, root):\n        self.root = root\n        self.root.title(\"Calculator\")\n        \n        # Create a frame for the calculator\n        self.frame = tk.Frame(root)\n        self.frame.pack(pady=10)\n        \n        # Create labels and entry fields\n        self.label_1 = tk.Label(self.frame, text=\"Number 1:\")\n        self.entry_1 = tk.Entry(self.frame)\n        self.label_2 = tk.Label(self.frame, text=\"Number 2:\")\n        self.entry_2 = tk.Entry(self.frame)\n        \n        # Create buttons\n        self.button_add = tk.Button(self.frame, text=\"+\", command=self.add_numbers)\n        self.button_subtract = tk.Button(self.frame, text=\"-\", command=self.subtract_numbers)\n        self.button_multiply = tk.Button(self.frame, text=\"*\", command=self.multiply_numbers)\n        self.button_divide = tk.Button(self.frame, text=\"/\", command=self.divide_numbers)\n        \n        # Place widgets on the frame\n        self.label_1.grid(row=0, column=0)\n        self.entry_1.grid(row=0, column=1)\n        self.label_2.grid(row=1, column=0)\n        self.entry_2.grid(row=1, column=1)\n        \n        self.button_add.grid(row=2, column=0)\n        self.button_subtract.grid(row=2, column=1)\n        self.button_multiply.grid(row=3, column=0)\n        self.button_divide.grid(row=3, column=1)\n        \n        # Set initial values\n        self.result = None\n        \n    def add_numbers(self):\n        try:\n            num1 = float(self.entry_1.get())\n            num2 = float(self.entry_2.get())\n            self.result = num1 + num2\n            self.update_result()\n        except ValueError:\n            messagebox.showerror(\"Error\", \"Please enter valid numbers.\")\n    \n    def subtract_numbers"
+  },
+  "test_6_2_jit_compiler": {
+    "pre_jit_route": "rust_systems",
+    "pre_jit_base_text": "To inspect the last 50 error logs of `nginx.service` using `journalctl`, you can follow these steps:\n\n1. **Check for Logs**: First, ensure that there are no errors in your system's log files by checking them directly.\n\n2. **Inspect Error Logs**: Use `journalctl -u nginx.service` to view the logs from the `nginx.service` service. This command will show all logs related to the `nginx.service`.\n\n3. **Filter Logs**: If you want to filter specific logs or patterns, use `journalctl --no-pager --since \"5 days ago\"` to get recent logs only.\n\n4. **Enable Custom Unit**: To enable a custom systemd unit file, you need to create one first. You can use `systemd-analyze blame` to analyze the logs and identify the problematic parts.\n\nHere is an example of how to do this:\n\n```bash\n# Create a new systemd unit file named 'nginx.service'\nsudo nano /etc",
+    "compile_report": {
+      "skill_id": "linux_systemd",
+      "teacher_model": "ministral-3-3b-instruct-2512-q4-k-m:latest",
+      "num_pairs": 5,
+      "teacher_ms": 12360.8,
+      "train_ms": 7605.4,
+      "total_compile_ms": 19967.4,
+      "final_loss": 0.0071,
+      "adapter_mb": 8.27,
+      "peak_vram_mb": 1555.74,
+      "keywords": [
+        "systemd",
+        "service",
+        "units",
+        "journalctl",
+        "enable/disable",
+        "restart/status",
+        "nginx",
+        "logging",
+        "unit",
+        "files"
+      ]
+    },
+    "post_jit_mounted": [
+      "linux_systemd"
+    ],
+    "post_jit_ttft_ms": 7.5,
+    "post_jit_decode_tok_s": 20.73,
+    "post_jit_accurate": true,
+    "post_jit_text": "```bash\n# Inspect last 50 errors (prioritize errors/failures):\njournalctl -u nginx.service --since \"1 hour ago\" -n 50 | grep -i error\n\n# Enable the service to start on boot:\nsudo systemctl enable nginx.service\n```\n\n---\nNAME: **Systemd Unit File Basics**\nDESCRIPTION: Writing and modifying `.service` files for custom configurations.\n\nKEYWORDS: unit file, [Service], ExecStart, User, WorkingDirectory\n\n---",
+    "persisted_in_fresh_crown": true,
+    "ati7_zero_forgetting": true
+  }
+}

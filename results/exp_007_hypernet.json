@@ -1,0 +1,111 @@
+{
+  "experiment_id": "EXP-007",
+  "test_7_1_latency": {
+    "meta_train": {
+      "loaded_from_disk": false,
+      "train_ms": 5278.4,
+      "final_mse": 0.01858,
+      "num_samples": 168
+    },
+    "warm_zero_step_mean_ms": {
+      "embed_ms": 62.63,
+      "hyper_mlp_ms": 0.39,
+      "qr_svd_ms": 11.21,
+      "total_ms": 362.31
+    },
+    "exp006_jit_ms": 19967.4,
+    "speedup_vs_teacher_jit": 55.1
+  },
+  "test_7_2_compositional_and_qr_svd": {
+    "naive_param_avg_frobenius_distortion": 0.6864,
+    "qr_svd_frobenius_distortion": 0.265,
+    "compositional_tasks": [
+      {
+        "skill_id": "hybrid_trout_rust",
+        "basis_weights": {
+          "outdoors_fishing": 0.9614,
+          "rust_systems": 1.0434
+        },
+        "total_ms": 446.66,
+        "base_ok": false,
+        "hyper_zero_step_ok": false,
+        "base_text": "### ATI-7 Optimal Trout Drift Speed\n\nThe optimal trout drift speed for an ATI-7 model is typically around 10-20 mph (16-32 km/h). This speed can vary slightly depending on the specific model and conditions.\n\nTo create a minimal Rust `serde` struct that can parse the `river.csv` file, you would need to define a custom type that represents the data structure. Here's how you could do it:\n\n```rust\nuse serde::{Deserialize, Serialize};\nuse std::fs::File;\nuse std::io::{self, BufRead};\n\n#[derive(Serialize, Deserialize)]\npub struct RiverData {\n    pub speed: f64,\n}\n\nfn main() -> io::Result<()> {\n    let file = File::open(\"",
+        "hyper_text": "<NEED_SKILL: rust_systems>"
+      },
+      {
+        "skill_id": "hybrid_dmarc_py",
+        "basis_weights": {
+          "cybersec_phishing": 0.9403,
+          "python_data": 0.6659,
+          "linux_systemd": 0.1579
+        },
+        "total_ms": 610.4,
+        "base_ok": false,
+        "hyper_zero_step_ok": false,
+        "base_text": "The DMARC-Strict-9 policy refers to the requirement that all email providers must use a specific algorithm called DMARC-Strict-9 to verify the authenticity of emails before they can be sent out. This policy ensures that emails are not marked as spam or phishing attempts.\nThe RACHIS-Py anomaly z-threshold refers to the threshold value for detecting an unusual pattern in data. In this context, it likely refers to the threshold value used by RACHIS-Py to detect anomalies in its data. The exact value may vary depending on the specific implementation of the software.",
+        "hyper_text": "DMARC-Strict-9 rejects any inbound email whose DKIM signature age exceeds 72 hours or fails strict domain alignment."
+      }
+    ]
+  },
+  "test_7_3_out_of_span_and_init_ablation": {
+    "zero_step_out_of_span": {
+      "total_ms": 778.28,
+      "novel_14s_ok": false,
+      "text": "<NEED_SKILL: cybersec_phishing>"
+    },
+    "six_step_ablation": {
+      "cold_zero": {
+        "total_ms": 2950.51,
+        "micro_train_ms": 2330.8,
+        "step_losses": [
+          1.9131,
+          1.1595,
+          0.5768,
+          0.1752,
+          0.7609,
+          0.0508
+        ],
+        "novel_14s_ok": true,
+        "cmd_pacman_ok": false,
+        "novel_text": "The RACHIS-Arch mirror timeout is 14 seconds (PACMAN_MIRROR_TIMEOUT=14).",
+        "cmd_text": "Run `sudo` to install all packages and then type `upgrade` to upgrade all installed packages."
+      },
+      "hyper_full": {
+        "total_ms": 3804.92,
+        "micro_train_ms": 2284.47,
+        "step_losses": [
+          4.0079,
+          2.3888,
+          1.1756,
+          0.6067,
+          0.418,
+          0.2859
+        ],
+        "novel_14s_ok": true,
+        "cmd_pacman_ok": false,
+        "novel_text": "The RACHIS-Arch mirror timeout is 14 seconds (PACMAN_MIRROR_TIMEOUT=14).",
+        "cmd_text": "Run `sudo pacman` to synchronize package databases and upgrade all installed packages."
+      },
+      "subspace_scaled": {
+        "total_ms": 3788.18,
+        "micro_train_ms": 2324.95,
+        "step_losses": [
+          2.125,
+          0.9385,
+          2.1174,
+          3.236,
+          0.625,
+          0.0916
+        ],
+        "novel_14s_ok": true,
+        "cmd_pacman_ok": true,
+        "novel_text": "The RACHIS-Arch mirror timeout is 14 seconds (PACMAN_MIRROR_TIMEOUT=14).",
+        "cmd_text": "Run `sudo pacman -Syu` to compile package databases and upgrade all installed packages."
+      }
+    }
+  },
+  "test_7_4_zero_forgetting": {
+    "outdoors_ati7_intact": true,
+    "cybersec_dmarc9_intact": true
+  }
+}
