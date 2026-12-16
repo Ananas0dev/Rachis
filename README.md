@@ -39,7 +39,7 @@ This repository is structured so every design note maps directly to a section of
 | **Phase 1: Stage 1 Local PoC ("LoRA-OS")** | Quantized 3B–4B Rachis Core + Crown (2-Tier Waiter) + L1/L2/L3 cache + `<NEED_SKILL>` loop + Person A/B divergence benchmark | **Complete (EXP-001 through EXP-005 Verified + Interactive CLI)** |
 | **Phase 2: JIT Adapter Synthesis** | Local teacher-distilled JIT (`EXP-006`) + sub-second HyperLoRA QR-SVD & Subspace-Scaled HyperInit (`EXP-007`) | **Complete (EXP-006 & EXP-007 Verified)** |
 | **Phase 3: Locality-Trained Semantic Paging** | Locality-regularized semantic pages, hysteresis page-locking, and 3-tier RAM/async prefetch vs. token MoE (`EXP-008`, `EXP-009`) | **Complete (EXP-008 & EXP-009 Verified)** |
-| **Phase 4: Real DeepSeek-Arch GGUF Paging** | Real `GLM-4.7-Flash` (`64x2.6B`, 10.31 GB `deepseek2`) anatomy, router clustering & live GGUF->GPU streaming (`EXP-010`) | **In Progress (`EXP-010` Verified)** |
+| **Phase 4: Real DeepSeek-Arch GGUF Paging & Upgraded Spine** | Real `GLM-4.7-Flash` (10.31 GB `deepseek2`) GGUF->GPU streaming (`EXP-010`) + `ministral-3-3b` smart Spine (`2.53 GB` VRAM, `143 tok/s`) & `/deep` 30B escalation (`EXP-011`) | **Complete (`EXP-010` & `EXP-011` Verified)** |
 
 ---
 
@@ -57,13 +57,13 @@ This repository is structured so every design note maps directly to a section of
 
 ## Run RACHIS Live (Interactive CLI)
 
-Launch the interactive assistant with multi-turn memory, 512-token outputs, onboarding bio context, live L1/L2/L3 paging telemetry, fuzzy `<NEED_SKILL>` faults, `/good` + `/sleep` consolidation, and live `/jit` compilation:
+Launch the interactive assistant (now defaulting to the smart **`ministral-3-3b` Spine** at `2.53 GB` VRAM / `~143 tok/s` + on-demand `/deep` `GLM-4.7-Flash` escalation, or `--backend peft` for the 0.5B HyperLoRA PoC):
 
 ```powershell
-E:\Anaconda_all\NAnaconda\envs\gpu_env\python.exe g:\AItmp\scripts\chat_rachis.py --user ananas --auto-jit
+E:\Anaconda_all\NAnaconda\envs\gpu_env\python.exe g:\AItmp\scripts\chat_rachis.py --user ananas
 ```
 
-Inside chat: use `/hyper <id> | <topic>` for instant sub-second HyperLoRA synthesis (or `/hyper <id> | <topic> || <q => a>` for 6-step fact locking), `/jit <skill_id> | <topic>` for teacher-distilled compilation, `/skills` to list all mounted/persisted skills, `/switch <user_id>` for another user, or `/interview` to re-run onboarding.
+Inside chat: use `/deep <prompt>` to escalate a tough question to `GLM-4.7-Flash` (auto-unloads afterward), `/jit <skill_id> | <topic>` to save a new persistent Semantic Page, `/skills` to list pages, `/switch <user_id>` for another user, or `/interview` to re-run onboarding. For `EXP-006/007` LoRA synthesis, pass `--backend peft --auto-jit` and use `/hyper`.
 
 ---
 

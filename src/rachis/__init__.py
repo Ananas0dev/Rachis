@@ -6,6 +6,7 @@ from .engine import GenerationResult, RachisEngine
 from .hypernet import HyperLoRACompiler, HyperSynthesisReport, LayerwiseHyperNet, qr_svd_low_rank_sum
 from .jit import JITCompileReport, JITSkillCompiler
 from .mmu import MountTelemetry, WeightMMU, ties_merge_state_dicts
+from .ollama_spine import DEFAULT_SPECIALIST_MODEL, DEFAULT_SPINE_MODEL, OllamaRachisEngine
 from .onboarding import OnboardingInterview, OnboardingResult
 from .personalization import SleepConsolidator, UserProfile, VerifiedExperience
 
@@ -27,6 +28,9 @@ __all__ = [
     "GenerationResult",
     "JITSkillCompiler",
     "JITCompileReport",
+    "OllamaRachisEngine",
+    "DEFAULT_SPINE_MODEL",
+    "DEFAULT_SPECIALIST_MODEL",
     "HyperLoRACompiler",
     "HyperSynthesisReport",
     "LayerwiseHyperNet",

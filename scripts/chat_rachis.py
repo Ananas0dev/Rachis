@@ -10,9 +10,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from rachis import (
+    DEFAULT_SPECIALIST_MODEL,
+    DEFAULT_SPINE_MODEL,
     CrownRouter,
     HyperLoRACompiler,
     JITSkillCompiler,
+    OllamaRachisEngine,
     OnboardingInterview,
     RachisConfig,
     RachisEngine,
@@ -25,20 +28,21 @@ from rachis import (
 
 
 HELP_TEXT = """Commands:
+  /deep <prompt>               Escalate one turn to on-demand 30B-class GLM-4.7-Flash specialist (unloads after)
   /profile                     Show active user's affinities, bio, style, and delta version
   /switch <user_id>            Switch or onboard another local user profile (clears turn history)
   /interview                   Re-run the 3-question Cold-Start Onboarding Interview
   /skills                      List all registered Semantic Pages (built-in + JIT-compiled)
-  /hyper <id> | <topic>        Instant zero-step HyperLoRA weight synthesis (<100 ms)
-  /hyper <id> | <topic> || <q => a>  Subspace-scaled HyperInit 6-step compile (<1 s)
-  /jit <skill_id> | <topic>    On-the-fly JIT-compile a brand-new Semantic Page using local teacher
+  /hyper <id> | <topic>        Instant zero-step HyperLoRA weight synthesis (<100 ms, --backend peft)
+  /hyper <id> | <topic> || <q => a>  Subspace-scaled HyperInit 6-step compile (<1 s, --backend peft)
+  /jit <skill_id> | <topic>    On-the-fly JIT-compile a brand-new Semantic Page using local model
   /autojit                     Toggle automatic JIT compilation on unresolved <NEED_SKILL> misses
-  /cache                       Show L1 VRAM, L2 RAM, and hit stats in WeightMMU
+  /cache                       Show L1 VRAM, L2 RAM, and hit stats
   /clear                       Reset multi-turn conversation history
   /good                        Mark last turn as verified for sleep-time consolidation
   /bad                         Mark last turn as unverified/rejected
   /sleep                       Run SleepConsolidator on verified turns (with canary check)
-  /base <prompt>               Force pure frozen Rachis Core (all adapters disabled)
+  /base <prompt>               Force pure frozen Rachis Core (no skill pages mounted)
   /debug                       Toggle detailed telemetry output
   /help                        Show this help
   /quit                        Save profile and exit"""
@@ -70,8 +74,24 @@ def main() -> None:
     parser.add_argument("--adapter-dir", default=None, help="Path to PEFT Semantic Pages (default: l3_peft_pf)")
     parser.add_argument("--max-tokens", type=int, default=512, help="Max generated tokens per turn (default: 512)")
     parser.add_argument(
+        "--backend",
+        choices=("ollama", "peft"),
+        default="ollama",
+        help="Spine runtime: 'ollama' (upgraded 3B/30B local GGUF, default) or 'peft' (0.5B HyperLoRA PoC)",
+    )
+    parser.add_argument(
+        "--spine-model",
+        default=DEFAULT_SPINE_MODEL,
+        help=f"Ollama Spine model in G:\\LMmodels (default: {DEFAULT_SPINE_MODEL})",
+    )
+    parser.add_argument(
+        "--specialist-model",
+        default=DEFAULT_SPECIALIST_MODEL,
+        help=f"On-demand /deep specialist in G:\\LMmodels (default: {DEFAULT_SPECIALIST_MODEL})",
+    )
+    parser.add_argument(
         "--teacher",
-        default="ministral-3-3b-instruct-2512-q4-k-m:latest",
+        default=DEFAULT_SPINE_MODEL,
         help="Local Ollama teacher model in G:\\LMmodels for /jit",
     )
     parser.add_argument(
@@ -96,11 +116,24 @@ def main() -> None:
         l2_max_pages=cfg.l2_max_pages,
         vram_budget_mb=cfg.vram_budget_mb,
     )
-    engine = RachisEngine(config=cfg, crown=crown, mmu=mmu)
-    print(f"Loading frozen Rachis Core ({cfg.spine_model_id}) from local cache...")
-    engine.load_frozen_spine(local_files_only=True, load_in_4bit=False)
     extra_msg = f" (+{len(persisted)} persisted JIT skills: {persisted})" if persisted else ""
-    print(f"Ready | Semantic Pages: {adapter_dir}{extra_msg}")
+    if args.backend == "ollama":
+        engine: OllamaRachisEngine | RachisEngine = OllamaRachisEngine(
+            config=cfg,
+            crown=crown,
+            l3_store_dir=adapter_dir,
+            spine_model=args.spine_model,
+            specialist_model=args.specialist_model,
+        )
+        print(
+            f"RACHIS Smart Spine ready: {args.spine_model} (<= 4 GB VRAM) | "
+            f"/deep specialist={args.specialist_model}{extra_msg}"
+        )
+    else:
+        engine = RachisEngine(config=cfg, crown=crown, mmu=mmu)
+        print(f"Loading frozen Rachis Core ({cfg.spine_model_id}) from local cache...")
+        engine.load_frozen_spine(local_files_only=True, load_in_4bit=False)
+        print(f"Ready | Semantic Pages: {adapter_dir}{extra_msg}")
 
     jit_compiler = JITSkillCompiler(teacher_model=args.teacher)
     hyper_compiler: HyperLoRACompiler | None = None
@@ -153,7 +186,16 @@ def main() -> None:
             )
             continue
         if user_input == "/cache":
-            print(mmu.stats())
+            if isinstance(engine, OllamaRachisEngine):
+                print(
+                    {
+                        "L1_cards": list(engine._l1_cards.keys()),
+                        "L2_cards": list(engine._l2_cards.keys()),
+                        "active_vram_mb": engine.get_active_vram_mb(),
+                    }
+                )
+            else:
+                print(mmu.stats())
             continue
         if user_input == "/interview":
             profile, _ = OnboardingInterview.run_interactive(
@@ -176,6 +218,9 @@ def main() -> None:
             )
             continue
         if user_input.startswith("/hyper "):
+            if isinstance(engine, OllamaRachisEngine):
+                print("Use `/jit <skill_id> | <topic>` in ollama mode, or pass `--backend peft` for HyperLoRA adapters.")
+                continue
             if hyper_compiler is None:
                 print("[HyperLoRA] Initializing basis bank and LayerwiseHyperNet...")
                 hyper_compiler = HyperLoRACompiler(l3_dir=adapter_dir)
@@ -227,13 +272,18 @@ def main() -> None:
             else:
                 sid_raw = spec.split()[0]
                 topic = spec
-            print(f"[JIT Compile Pause] Distilling '{sid_raw}' via {jit_compiler.teacher_model}...")
-            rep = jit_compiler.compile_skill(engine=engine, skill_id=sid_raw, topic=topic)
-            print(
-                f"[JIT Ready] skill={rep.skill_id} | pairs={rep.num_pairs} | "
-                f"teacher={rep.teacher_ms:.0f}ms + train={rep.train_ms:.0f}ms | "
-                f"loss={rep.final_loss:.4f} | size={rep.adapter_mb:.2f}MB\n"
-            )
+            if isinstance(engine, OllamaRachisEngine):
+                print(f"[JIT Card] Synthesizing '{sid_raw}' via {engine.spine_model}...")
+                card_rep = engine.compile_skill_card(skill_id=sid_raw, topic=topic)
+                print(f"[JIT Card Ready] skill={card_rep['skill_id']} in {card_rep['compile_ms']}ms\n")
+            else:
+                print(f"[JIT Compile Pause] Distilling '{sid_raw}' via {jit_compiler.teacher_model}...")
+                rep = jit_compiler.compile_skill(engine=engine, skill_id=sid_raw, topic=topic)
+                print(
+                    f"[JIT Ready] skill={rep.skill_id} | pairs={rep.num_pairs} | "
+                    f"teacher={rep.teacher_ms:.0f}ms + train={rep.train_ms:.0f}ms | "
+                    f"loss={rep.final_loss:.4f} | size={rep.adapter_mb:.2f}MB\n"
+                )
             continue
         if user_input == "/good":
             if last_turn:
@@ -271,6 +321,26 @@ def main() -> None:
             if show_telemetry:
                 print(f"  [base_core | {res['decode_tok_s']} tok/s | VRAM={res['peak_vram_mb']} MB]\n")
             continue
+        if user_input.startswith("/deep "):
+            deep_prompt = user_input.split(maxsplit=1)[1].strip()
+            if not isinstance(engine, OllamaRachisEngine):
+                print("/deep specialist requires `--backend ollama`.")
+                continue
+            print(f"[Deep Specialist] Escalating turn to {engine.specialist_model}...")
+            res = engine.generate(
+                deep_prompt,
+                profile,
+                max_new_tokens=args.max_tokens,
+                history=chat_history,
+                use_specialist=True,
+                record_usage=True,
+            )
+            print(f"\nRACHIS [deep:{engine.specialist_model}]:\n{res.text}\n")
+            chat_history.extend([{"role": "user", "content": deep_prompt}, {"role": "assistant", "content": res.text}])
+            chat_history = chat_history[-12:]
+            if show_telemetry:
+                print(f"  [mounted={res.mounted_skills} | {res.decode_tok_s} tok/s | post-unload VRAM={res.peak_vram_mb} MB]\n")
+            continue
         if user_input.startswith("/"):
             cmd = user_input.split(maxsplit=1)[0]
             print(f"Unknown command '{cmd}'. Type /help for available commands.")
@@ -280,16 +350,26 @@ def main() -> None:
         context_parts = [p for p in [prev_user_msgs[-1] if prev_user_msgs else "", profile.bio] if p]
         context_hint = " ".join(context_parts).strip() or None
 
-        result = engine.generate(
-            user_input,
-            profile,
-            max_new_tokens=args.max_tokens,
-            neutral_prompt=False,
-            allow_page_fault=True,
-            record_usage=True,
-            history=chat_history,
-            context_hint=context_hint,
-        )
+        if isinstance(engine, OllamaRachisEngine):
+            result = engine.generate(
+                user_input,
+                profile,
+                max_new_tokens=args.max_tokens,
+                history=chat_history,
+                context_hint=context_hint,
+                record_usage=True,
+            )
+        else:
+            result = engine.generate(
+                user_input,
+                profile,
+                max_new_tokens=args.max_tokens,
+                neutral_prompt=False,
+                allow_page_fault=True,
+                record_usage=True,
+                history=chat_history,
+                context_hint=context_hint,
+            )
 
         # Optional Auto-JIT compilation if an unresolved <NEED_SKILL> cold miss fired.
         if auto_jit and result.page_faults and not result.resolved_fault_skills:

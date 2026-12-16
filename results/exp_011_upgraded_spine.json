@@ -1,0 +1,47 @@
+{
+  "experiment": "EXP-011",
+  "title": "Upgraded RACHIS Smart Spine (ministral-3-3b <= 4GB + /deep GLM-4.7-Flash)",
+  "spine_model": "ministral-3-3b-instruct-2512-q4-k-m:latest",
+  "specialist_model": "glm-4.7-flash-uncen-hrt-neo-code-max-imat-d-au-iq2-m:latest",
+  "spine_vram_mb": 2533.55,
+  "fits_4gb_vram_cap": true,
+  "mean_spine_decode_tok_s": 143.16,
+  "quality_recovery": {
+    "gojo_satoru_ok": true,
+    "gojo_snippet": "G\u014dj\u014d Sator\u016b (\u5f8c\u85e4 \u4f50\u77e5\u90ce) is the protagonist of *Jujutsu Kaisen*, a popular Japanese shonen manga and anime series created by Gege Akutagawa.\n\n- **Role**: A powerful Jujutsukan (user of jujutsu) who specializes in the \"S\u014dju\" technique, allowing ",
+    "gojo_tok_s": 143.22,
+    "python_calc_ok": true,
+    "python_calc_snippet": "Here\u2019s a concise **Python calculator script** using `input()` for basic arithmetic operations:\n\n```python\ndef calculator():\n    print(\"Simple Calculator\")\n    num1 = float(input(\"Enter first number: \"))\n    op = input(\"Select operation (+, ",
+    "python_calc_tok_s": 144.29,
+    "arch_pacman_ok": true,
+    "arch_pacman_snippet": "### **1. Update Arch Linux (Safe & Conflict-Free)**\nRun these commands in order to ensure a clean update:\n```bash\nsudo pacman -Syu --noconfirm\n```\n- `--noconfirm` skips interactive prompts.\n- If conflicts arise, resolve them manually after ",
+    "arch_pacman_tok_s": 143.57
+  },
+  "ab_paradox": {
+    "person_a_ambiguous_mounted": [
+      "outdoors_fishing"
+    ],
+    "person_a_ambiguous_ok": true,
+    "person_a_snippet": "Fishing involves catching fish using a line, hook, and other gear. Here\u2019s a **basic step-by-step guide** for freshwater river angling (e.g., fly fishing or baitcasting):\n\n---\n\n### **1. Choose Your Gea",
+    "person_b_ambiguous_mounted": [
+      "cybersec_phishing"
+    ],
+    "person_b_ambiguous_ok": true,
+    "person_b_snippet": "**Fishing in the traditional sense (not cybersecurity)** involves using a line, hook, lure, or bait to catch fish. Here\u2019s a concise guide:\n\n### **Basic Fishing Steps:**\n1. **Choose a Method**:\n   - **",
+    "conv_a_mounted": [
+      "cybersec_phishing"
+    ],
+    "conv_a_ok": true,
+    "conv_b_mounted": [
+      "cybersec_phishing"
+    ],
+    "conv_b_ok": true
+  },
+  "deep_specialist": {
+    "ok": true,
+    "decode_tok_s": 14.13,
+    "ttft_ms": 620.46,
+    "post_unload_vram_mb": 0.0,
+    "snippet": "*   **Data Locality:** Token-wise updates scatter data across the disk (fragmentation), causing random I/O and high seek times that overwhelm SATA/PCIe controllers.\n    *Semantic paging consolidates memory into large contiguous chunks, reducing seeks to sequential reads/writes.*\n    \n> [Note: The pr"
+  }
+}

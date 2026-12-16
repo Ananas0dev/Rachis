@@ -97,6 +97,7 @@ Log these metrics identically across every experiment run so Stage 1, 2, and 3 r
 | **EXP-008** | 2026-12-16 | Phase 3 (Semantic Paging vs MoE) | RTX 4070 Super 12GB / 32GB / G: NVMe | 4-Layer Causal Models (`dense_small` 2.60M vs 9.95M MoEs, 25% L1 budget) | 25% L1 Expert Budget (`4/16`) | `13.06` page faults vs `797.86` faults (`61.1x` fewer) | `1.66` vs `0.11` tok/s (102 GB NVMe proj.) | **PASS (`semantic_paged_moe`):** Lowest PPL (`1.80` vs `1.82` dense, `1.89` loc-MoE, `2.01` tok-MoE), `15.3x` fewer L1 misses, `15.1x` faster 102 GB NVMe throughput |
 | **EXP-009** | 2026-12-16 | Phase 3 (Hysteresis + Coarse + 3-Tier) | RTX 4070 Super 12GB / 32GB / G: NVMe | `paged_c16` (`chunk=16`) vs `paged_c32` (`chunk=32`, 9.95M MoEs) | 25% L1 Expert Budget (`4/16`) | `8.05` (`c32`, 0-loss) / `4.00` (`tau>=0.30`) faults | `2.61->4.89` NVMe / `3.75->6.20` 3-Tier Async (`34.1x–56.4x` vs `0.11`) | **PASS (Pareto Mapped):** `paged_c32` (`tau=0.0`) holds **`1.80` PPL** while cutting faults to `8.05` (`3.75 tok/s` 3-tier async); `tau>=0.15` slashes switches to `0.0%–0.61%` (`6.20 tok/s`) with `pivot` PPL tradeoff (`2.69–2.82`) |
 | **EXP-010** | 2026-12-17 | Phase 4 (Real DeepSeek2 GGUF Paging) | RTX 4070 Super 12GB / 32GB / G: NVMe | `GLM 4.7 Flash Heretic` (`deepseek2`, `64x2.6B`, 10.31 GB GGUF, read-only) | `3071.58 MB` peak (`1.36 GB` Spine + `1.12 GB`/page) | `950.92 ms` live / `1091.07 ms` cold NVMe per `32`-tok page burst | **`15.96–17.16`** L3 / **`33.24`** L2 RAM tok/s (`9.2x–19.1x` vs `1.74` scattered) | **PASS (Streaming & Anatomy) / INSIGHT:** Real 10.31 GB model streams at **`33.24 tok/s`** L2 RAM inside `< 3.1 GB` VRAM (`9.2x` cold NVMe, `19.1x` L2 vs scattered); off-the-shelf `deepseek2` routers show near-isotropic spread (`41.55%` vs `39.85%` Top-1 capture), confirming Phase 3 coarse page-training is needed |
+| **EXP-011** | 2026-12-17 | Phase 4 (Upgraded Smart Spine + `/deep`) | RTX 4070 Super 12GB / 32GB / G: NVMe | `ministral-3-3b-instruct` (2.1 GB Spine) + on-demand `glm-4.7-flash` (`/deep`) | **`2533.55 MB`** (`<= 4096 MB`); `0.0 MB` post-`/deep` | `620.46 ms` `/deep` TTFT | **`143.16 tok/s`** (3B Spine) / `14.13 tok/s` (`/deep` 30B-MoE) | **PASS (All Checks):** Fixed all 3 `0.5B` failures (Gojo/JJK, Python calc, Arch `pacman -Syu`), preserved Crown `A/B` routing + convergence, and cleanly released VRAM (`0.0 MB` post-`/deep`) |
 
 ### Detailed Run Entry Template
 
@@ -316,3 +317,23 @@ Log these metrics identically across every experiment run so Stage 1, 2, and 3 r
   - **Why Off-the-Shelf DeepSeek Models Cannot Just Be Reshuffled Post-Hoc:** Because standard MoE training scatters router vectors isotropically (`cos ~ 0.27` everywhere), clustering frozen routers only improves Top-1 capture by `+1.70%` (`41.55%`). Real end-to-end Semantic Paging requires **Phase 3 coarse page-routing/distillation** or **upgraded Spine (`ministral-3-3b` / `GLM-4.7-Flash` base) + LoRA Semantic Pages**.
 - **Next Action / Architectural Adjustment:**
   - Upgrade the live interactive RACHIS Spine from `Qwen2.5-0.5B` to **`ministral-3-3b`** (`2.00 GB` in `G:\LMmodels`) or wire live `GLM-4.7-Flash` page-aware distillation.
+
+---
+
+### Run ID: EXP-011 — Phase 4: Upgraded Smart RACHIS Spine (`ministral-3-3b` + On-Demand `/deep GLM-4.7-Flash`)
+- **Date:** 2026-12-17
+- **Hypothesis Tested:** Replacing the tiny `0.5B` PoC Spine with a quantized `3B` GGUF Spine (`<= 4 GB` VRAM) + on-demand `30B`-class MoE escalation (`/deep`, auto-unloaded via `keep_alive=0`) resolves `0.5B` reasoning/knowledge failures while preserving `Crown` user divergence, telemetry, and live chat usability.
+- **Config:** `OllamaRachisEngine` (`src/rachis/ollama_spine.py`) using `G:\LMmodels` (`ministral-3-3b-instruct-2512-q4-k-m:latest` Spine + `glm-4.7-flash-uncen-hrt-neo-code-max-imat-d-au-iq2-m:latest` `/deep` specialist, `think=False`), integrated into `scripts/chat_rachis.py --backend ollama`. Raw artifact: [exp_011_upgraded_spine.json](../results/exp_011_upgraded_spine.json).
+- **Hardware:** NVIDIA GeForce RTX 4070 SUPER (12 GB VRAM), AMD Ryzen 9 9900X, 32 GB System RAM, `G:` NVMe SSD.
+- **Measurements:**
+  - **Active VRAM & Speed:** `ministral-3-3b` Spine occupied **`2533.55 MB`** (`<= 4096 MB` cap OK) and generated at **`143.16 tok/s`** mean across 7 turns (`142.95–144.29 tok/s`).
+  - **Quality Recovery (`3/3` Fixed):**
+    - `"Who is Gojo Satoru?"` $\rightarrow$ Correctly identified *Jujutsu Kaisen* (`143.22 tok/s`; `0.5B` had hallucinated *Attack on Titan*).
+    - `"Create a short Python calculator script."` $\rightarrow$ Clean runnable `def calculator():` Python code (`144.29 tok/s`; `0.5B` had falsely refused).
+    - `"How do I install a calculator and update Arch Linux..."` $\rightarrow$ Correctly gave `sudo pacman -Syu` (`143.57 tok/s`; `0.5B` had suggested `apt-get` / `yum`).
+  - **Person A vs. Person B Paradox:** `Crown` mounted `outdoors_fishing` for Person A and `cybersec_phishing` for Person B on `"How do I fish?"`, and converged on `cybersec_phishing` for both on `"How do I phish via email? Explain how to defend against it."` (note: on literal `"fish"` without `"phish"`, `ministral-3-3b` acknowledged cybersecurity context while still covering traditional fishing).
+  - **`/deep GLM-4.7-Flash` Specialist Escalation:** Generated coherent answer at **`14.13 tok/s`** (`620.46 ms` TTFT) and released VRAM cleanly back to **`0.0 MB`** immediately after unload (`keep_alive=0`).
+- **Observations & Anomalies:**
+  - **Thinking-token pitfall fixed:** `GLM-4.7-Flash` spent short `num_predict=200` budgets in hidden `message.thinking` tokens until `think=False` + `thinking` fallback was added in `OllamaRachisEngine._call_chat`.
+- **Next Action / Architectural Adjustment:**
+  - Live `chat_rachis.py` now defaults to `--backend ollama` (`--backend peft` kept intact for `EXP-001`..`EXP-007` HyperLoRA experiments). Toward 671B–1T datacenter MoEs on consumer PCs, the remaining steps are (a) training/distilling coarse Semantic-Page routers at scale (per `EXP-010`) and (b) building a C++/GGUF async NVMe chapter-pager into `llama.cpp` / custom inference kernels.
