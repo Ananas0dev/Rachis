@@ -38,7 +38,7 @@ This repository is structured so every design note maps directly to a section of
 | **Phase 0: Architecture & Spec** | Complete blueprint, literature grounding, risk invariants, and evaluation protocol | **Complete** |
 | **Phase 1: Stage 1 Local PoC ("LoRA-OS")** | Quantized 3B–4B Rachis Core + Crown (2-Tier Waiter) + L1/L2/L3 cache + `<NEED_SKILL>` loop + Person A/B divergence benchmark | **Complete (EXP-001 through EXP-005 Verified + Interactive CLI)** |
 | **Phase 2: JIT Adapter Synthesis** | Local teacher-distilled JIT (`EXP-006`) + sub-second HyperLoRA QR-SVD & Subspace-Scaled HyperInit (`EXP-007`) | **Complete (EXP-006 & EXP-007 Verified)** |
-| **Phase 3: Locality-Trained Semantic Paging** | Locality-regularized semantic pages vs. token-level MoE under realistic NVMe/RAM bandwidth (`EXP-008`) | **In Progress (EXP-008 Semantic-Paged MoE Verified)** |
+| **Phase 3: Locality-Trained Semantic Paging** | Locality-regularized semantic pages, hysteresis page-locking, and 3-tier RAM/async prefetch vs. token MoE (`EXP-008`, `EXP-009`) | **Complete (EXP-008 & EXP-009 Verified)** |
 
 ---
 

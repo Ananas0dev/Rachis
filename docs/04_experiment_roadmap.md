@@ -95,6 +95,7 @@ Log these metrics identically across every experiment run so Stage 1, 2, and 3 r
 | **EXP-006** | 2026-12-16 | Phase 2 (Local JIT Compiler) | RTX 4070 Super 12GB / 32GB / G: NVMe | `Qwen/Qwen2.5-0.5B-Instruct` + `ministral-3-3b` teacher | 1555.74 MB (JIT train peak) | 19.97 s JIT compile $\rightarrow$ 7.50 ms cached TTFT | 20.73 tok/s | **PASS:** Fixed multi-turn GUI calculator regression; compiled new `linux_systemd` (8.27 MB, loss 0.0071) on the fly with persistence & zero forgetting |
 | **EXP-007** | 2026-12-16 | Phase 2 (HyperLoRA + QR-SVD) | RTX 4070 Super 12GB / 32GB / G: NVMe | `Qwen/Qwen2.5-0.5B-Instruct` + `LayerwiseHyperNet` (`24 x 6`) | `<= 1556 MB` | `362.31 ms` 0-step (**55.1x** vs JIT); `3.79 s` 6-step HyperInit | ~21–28 tok/s | **PASS (Speed, QR-SVD, Subspace HyperInit) / INSIGHT:** QR-SVD cut matrix error `2.59x` (`0.265` vs `0.686`); `subspace_scaled` won 6-step ablation (`2/2` vs `1/2`); boundary `<NEED_SKILL>` in basis adapters interfered with additive 0-step composition |
 | **EXP-008** | 2026-12-16 | Phase 3 (Semantic Paging vs MoE) | RTX 4070 Super 12GB / 32GB / G: NVMe | 4-Layer Causal Models (`dense_small` 2.60M vs 9.95M MoEs, 25% L1 budget) | 25% L1 Expert Budget (`4/16`) | `13.06` page faults vs `797.86` faults (`61.1x` fewer) | `1.66` vs `0.11` tok/s (102 GB NVMe proj.) | **PASS (`semantic_paged_moe`):** Lowest PPL (`1.80` vs `1.82` dense, `1.89` loc-MoE, `2.01` tok-MoE), `15.3x` fewer L1 misses, `15.1x` faster 102 GB NVMe throughput |
+| **EXP-009** | 2026-12-16 | Phase 3 (Hysteresis + Coarse + 3-Tier) | RTX 4070 Super 12GB / 32GB / G: NVMe | `paged_c16` (`chunk=16`) vs `paged_c32` (`chunk=32`, 9.95M MoEs) | 25% L1 Expert Budget (`4/16`) | `8.05` (`c32`, 0-loss) / `4.00` (`tau>=0.30`) faults | `2.61->4.89` NVMe / `3.75->6.20` 3-Tier Async (`34.1x–56.4x` vs `0.11`) | **PASS (Pareto Mapped):** `paged_c32` (`tau=0.0`) holds **`1.80` PPL** while cutting faults to `8.05` (`3.75 tok/s` 3-tier async); `tau>=0.15` slashes switches to `0.0%–0.61%` (`6.20 tok/s`) with `pivot` PPL tradeoff (`2.69–2.82`) |
 
 ### Detailed Run Entry Template
 
@@ -273,3 +274,25 @@ Log these metrics identically across every experiment run so Stage 1, 2, and 3 r
   - **Two major discoveries:** (1) Soft token-level locality penalties (`locality_moe`) only reduce L1 misses by ~31% (`797.86 -> 549.96`)—still causing catastrophic SSD thrashing; **coarse architectural chunk/page boundaries (`semantic_paged_moe`) are required** to achieve order-of-magnitude I/O reduction (`61.1×` fewer faults). (2) `semantic_paged_moe` converged faster and achieved lower validation PPL (`1.80`) than both `token_moe` (`2.01`) and `dense_small` (`1.82`) because restricting each chunk to 4 experts increases gradient density per expert.
 - **Next Action / Architectural Adjustment:**
   - Explore longer prompt-locked segments + speculative top-2 L2 page prefetching to push single-domain L3 NVMe faults toward `<= 1` per prompt.
+
+---
+
+### Run ID: EXP-009 — Phase 3: Hysteresis Page-Locking + Coarse Chunking + 3-Tier RAM & Async Prefetch
+- **Date:** 2026-12-16
+- **Hypothesis Tested:** H2 (coarse chunk boundaries + inference-time hysteresis page-locking + 32 GB L2 RAM / async DMA prefetch overlap for 102 GB sparse consumer inference)
+- **Config:** Same `EXP-008` corpus (`1600` train / `200` held-out val sequences, `seq_len=128`), `9.95M`-param `semantic_paged_moe` trained `500` steps at `chunk_size=16` (`paged_c16`) and `chunk_size=32` (`paged_c32`). Evaluated inference-time hysteresis sweep `tau in {0.0, 0.15, 0.30, 0.45, 0.65, 0.90}` and modeled 3-tier `102.4 GB` (`32` layers) throughput (`50%` L2 RAM hit rate + `75%` async steady-state DMA prefetch overlap capped by GPU compute). Raw artifact: [exp_009_phase3_hysteresis.json](../results/exp_009_phase3_hysteresis.json).
+- **Hardware:** NVIDIA GeForce RTX 4070 SUPER (12 GB VRAM), AMD Ryzen 9 9900X, 32 GB System RAM, `G:` NVMe SSD.
+- **Measurements (`global_unique_experts_used = 16/16` across all runs — zero collapse):**
+  - **`paged_c16` (`chunk=16`, `train=31.19 s`):**
+    - $\tau=0.00$: PPL `1.80` (`single=1.98`, `pivot=1.63`), `32.38%` switch, `13.06` faults $\rightarrow$ `1.66` NVMe / `2.17` L2(50%) / `2.31` L2+Async `tok/s` (`21.0x` vs `token_moe`).
+    - $\tau=0.15$: PPL `2.37` (`single=2.14`, `pivot=2.61`), `0.61%` switch, `4.17` faults $\rightarrow$ `4.71` NVMe / `5.99` L2(50%) / `6.15` L2+Async `tok/s` (`55.9x`).
+    - $\tau \ge 0.30$: PPL `2.54` (`single=2.14`, `pivot=3.01`), `0.00%` switch, `4.00` cold faults $\rightarrow$ `4.89` NVMe / `6.20` L2(50%) / `6.20` L2+Async `tok/s` (`56.4x`).
+  - **`paged_c32` (`chunk=32`, `train=32.01 s`):**
+    - **$\tau=0.00$ (Pareto lossless knee):** PPL **`1.80`** (`single=1.96`, `pivot=1.64`), `33.75%` switch, **`8.05` faults** (`38.4%` fewer than `c16`) $\rightarrow$ **`2.61`** NVMe (`23.7x`) / **`3.38`** L2(50%) / **`3.75`** L2+Async `tok/s` (`34.1x` vs `token_moe`).
+    - $\tau=0.15$: PPL `2.34` (`single=2.03`, `pivot=2.69`), `0.33%` switch, `4.04` faults $\rightarrow$ `4.84` NVMe / `6.15` L2(50%) / `6.19` L2+Async `tok/s` (`56.3x`).
+    - $\tau \ge 0.30$: PPL `2.39` (`single=2.03`, `pivot=2.82`), `0.00%` switch, `4.00` cold faults $\rightarrow$ `4.89` NVMe / `6.20` L2(50%) / `6.20` L2+Async `tok/s` (`56.4x`).
+- **Observations & Anomalies:**
+  - **Free accuracy-preserving win from coarser chunks (`chunk_size=32`):** Doubling chunk length from `16` to `32` tokens preserved exact **`1.80` validation PPL** while cutting page faults from `13.06` to `8.05` and boosting projected 102 GB 3-tier speed from `2.31` to `3.75 tok/s`.
+  - **Sharp Pareto knee at small hysteresis ($\tau \in (0, 0.15)$):** Because `lambda_loc=1.20` keeps inter-page probabilities smooth, $\tau \ge 0.15$ suppressed `>98%` of mid-sequence page switches (`0.33%–0.61%`), raising throughput to `6.19–6.20 tok/s` (`56.3x–56.4x`) while trading off topic-pivot perplexity (`1.64 -> 2.69–2.82`, `single` remained tight at `1.96 -> 2.03`).
+- **Next Action / Architectural Adjustment:**
+  - Phase 3 complete! Next engineering step for consumer deployment is a finer hysteresis/confidence-sharpened router (`tau` in `0.02..0.10`) or Phase 4 real-weight GGUF/MoE expert paging on CPU/GPU.

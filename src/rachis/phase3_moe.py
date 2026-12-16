@@ -125,7 +125,11 @@ class SemanticPagedMoEFFN(nn.Module):
             torch.randn(self.num_experts, d_ff_expert, d_model) * (d_ff_expert ** -0.5)
         )
 
-    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    def forward(
+        self,
+        x: torch.Tensor,
+        hysteresis_margin: float = 0.0,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         bsz, seq_len, d_model = x.shape
         num_chunks = seq_len // self.chunk_size
         if num_chunks * self.chunk_size != seq_len:
@@ -136,7 +140,18 @@ class SemanticPagedMoEFFN(nn.Module):
         chunk_repr = x_chunks.mean(dim=2)  # (B, C, D)
         page_logits = self.page_router(chunk_repr)  # (B, C, P)
         page_probs = F.softmax(page_logits, dim=-1)
-        chosen_page = torch.argmax(page_probs, dim=-1)  # (B, C)
+        if (not self.training) and hysteresis_margin > 0.0 and num_chunks > 1:
+            seq_pages = [torch.argmax(page_probs[:, 0, :], dim=-1)]
+            for c_idx in range(1, num_chunks):
+                prev_page = seq_pages[-1]
+                probs_c = page_probs[:, c_idx, :]
+                prev_prob = probs_c.gather(1, prev_page.unsqueeze(-1)).squeeze(-1)
+                best_prob, best_page = torch.max(probs_c, dim=-1)
+                keep_prev = (best_prob - prev_prob) <= hysteresis_margin
+                seq_pages.append(torch.where(keep_prev, prev_page, best_page))
+            chosen_page = torch.stack(seq_pages, dim=1)  # (B, C)
+        else:
+            chosen_page = torch.argmax(page_probs, dim=-1)  # (B, C)
         hard_page = F.one_hot(chosen_page, num_classes=self.num_pages).to(x.dtype)
         ste_page = hard_page - page_probs.detach() + page_probs  # (B, C, P)
 
@@ -202,11 +217,15 @@ class CausalBlock(nn.Module):
         self,
         x: torch.Tensor,
         causal_mask: torch.Tensor,
+        hysteresis_margin: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
         h = self.ln1(x)
         attn_out, _ = self.attn(h, h, h, attn_mask=causal_mask, is_causal=True, need_weights=False)
         x = x + attn_out
-        ffn_out, aux_loss, route_idx = self.ffn(self.ln2(x))
+        if isinstance(self.ffn, SemanticPagedMoEFFN):
+            ffn_out, aux_loss, route_idx = self.ffn(self.ln2(x), hysteresis_margin=hysteresis_margin)
+        else:
+            ffn_out, aux_loss, route_idx = self.ffn(self.ln2(x))
         x = x + ffn_out
         return x, aux_loss, route_idx
 
@@ -222,10 +241,12 @@ class Phase3Transformer(nn.Module):
         n_heads: int = 4,
         n_layers: int = 4,
         max_seq_len: int = 128,
+        chunk_size: int = 16,
     ) -> None:
         super().__init__()
         self.variant = variant
         self.n_layers = n_layers
+        self.chunk_size = chunk_size
         self.tok_emb = nn.Embedding(vocab_size, d_model)
         self.pos_emb = nn.Embedding(max_seq_len, d_model)
 
@@ -239,7 +260,14 @@ class Phase3Transformer(nn.Module):
                 ffn = TokenMoEFFN(d_model=d_model, num_experts=16, d_ff_expert=256, top_k=2, lambda_bal=0.08, lambda_loc=2.50)
             elif variant == "semantic_paged_moe":
                 ffn = SemanticPagedMoEFFN(
-                    d_model=d_model, num_pages=4, experts_per_page=4, d_ff_expert=256, top_k=2, chunk_size=16, lambda_bal=0.08, lambda_loc=1.20
+                    d_model=d_model,
+                    num_pages=4,
+                    experts_per_page=4,
+                    d_ff_expert=256,
+                    top_k=2,
+                    chunk_size=chunk_size,
+                    lambda_bal=0.08,
+                    lambda_loc=1.20,
                 )
             else:
                 raise ValueError(f"Unknown variant: {variant}")
@@ -252,6 +280,7 @@ class Phase3Transformer(nn.Module):
     def forward(
         self,
         idx: torch.Tensor,
+        hysteresis_margin: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
         bsz, seq_len = idx.shape
         pos = torch.arange(seq_len, device=idx.device).unsqueeze(0)
@@ -263,7 +292,7 @@ class Phase3Transformer(nn.Module):
         total_aux = torch.zeros((), device=idx.device, dtype=x.dtype)
         traces = []
         for blk in self.blocks:
-            x, aux, trace = blk(x, causal_mask)
+            x, aux, trace = blk(x, causal_mask, hysteresis_margin=hysteresis_margin)
             total_aux = total_aux + aux
             if trace is not None:
                 traces.append(trace)
@@ -360,3 +389,59 @@ def simulate_cache_and_locality(
         ),
         global_unique_experts_used=len(global_experts),
     )
+
+
+def project_102gb_3tier(
+    mean_page_faults_4l: float,
+    chunk_size: int = 16,
+    is_paged: bool = True,
+    l2_hit_rate: float = 0.50,
+    prefetch_overlap_efficiency: float = 0.75,
+    base_compute_tok_s: float = 35.0,
+) -> dict[str, float]:
+    """Project 102.4 GB (32L x 16 experts x 200 MB) throughput across L1/L2/L3 + async prefetch.
+
+    Uses EXP-001 measured RTX 4070 Super transfer rates:
+      - L3 NVMe -> L1 VRAM: 42.33 ms / 48.07 MB (0.8806 ms/MB)
+      - L2 RAM  -> L1 VRAM: 21.44 ms / 48.07 MB (0.4460 ms/MB)
+
+    Async prefetching overlaps up to `prefetch_overlap_efficiency` of steady-state
+    post-cold-start fault transfers with GPU compute, capped by the total 128-token
+    compute window (`base_compute_ms`).
+    """
+    seq_len = 128.0
+    layer_scale = 32.0 / 4.0
+    ms_per_mb_nvme = 42.33 / 48.07
+    ms_per_mb_pcie = 21.44 / 48.07
+    unit_mb = 800.0 if is_paged else 200.0
+    base_compute_ms = (seq_len / base_compute_tok_s) * 1000.0
+
+    io_bytes_mb = mean_page_faults_4l * layer_scale * unit_mb
+    nvme_stall_ms = io_bytes_mb * ms_per_mb_nvme
+    pcie_stall_ms = io_bytes_mb * ms_per_mb_pcie
+    l2_50_stall_ms = (1.0 - l2_hit_rate) * nvme_stall_ms + l2_hit_rate * pcie_stall_ms
+
+    # Cold-start chunk-0 faults (4 layers) cannot be hidden by preceding chunk compute;
+    # subsequent mid-sequence switches can overlap async DMA with GPU compute.
+    cold_faults = min(4.0, mean_page_faults_4l)
+    mid_fault_frac = max(0.0, mean_page_faults_4l - cold_faults) / max(1e-8, mean_page_faults_4l)
+    mid_stall_ms = l2_50_stall_ms * mid_fault_frac
+    hidden_ms = min(mid_stall_ms * prefetch_overlap_efficiency, base_compute_ms)
+    async_stall_ms = max(0.0, l2_50_stall_ms - hidden_ms)
+
+    def _tok_s(stall_ms: float) -> float:
+        return round(seq_len / ((base_compute_ms + stall_ms) / 1000.0), 2)
+
+    return {
+        "chunk_size": int(chunk_size),
+        "io_traffic_mb_per_128tok": round(io_bytes_mb, 1),
+        "nvme_io_stall_ms": round(nvme_stall_ms, 1),
+        "pcie_io_stall_ms": round(pcie_stall_ms, 1),
+        "l2_ram_50pct_stall_ms": round(l2_50_stall_ms, 1),
+        "async_hidden_ms": round(hidden_ms, 1),
+        "async_net_stall_ms": round(async_stall_ms, 1),
+        "nvme_only_tok_s": _tok_s(nvme_stall_ms),
+        "l2_ram_50pct_tok_s": _tok_s(l2_50_stall_ms),
+        "l2_ram_100pct_tok_s": _tok_s(pcie_stall_ms),
+        "l2_plus_async_prefetch_tok_s": _tok_s(async_stall_ms),
+    }
