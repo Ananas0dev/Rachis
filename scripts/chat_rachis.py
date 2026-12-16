@@ -168,6 +168,13 @@ def main() -> None:
                 profile = load_or_onboard(new_id, False, crown, mmu, cfg.profiles_dir)
                 chat_history.clear()
             continue
+        if user_input == "/hyper":
+            print(
+                "Usage:\n"
+                "  /hyper <skill_id> | <topic description>\n"
+                "  /hyper <skill_id> | <topic description> || <question => answer>"
+            )
+            continue
         if user_input.startswith("/hyper "):
             if hyper_compiler is None:
                 print("[HyperLoRA] Initializing basis bank and LayerwiseHyperNet...")
@@ -209,6 +216,9 @@ def main() -> None:
                     f"(embed={rep.embed_ms:.1f} + mlp={rep.hyper_mlp_ms:.1f} + qr_svd={rep.qr_svd_ms:.1f}) | "
                     f"size={rep.adapter_mb:.2f}MB | basis={rep.top_basis_weights}\n"
                 )
+            continue
+        if user_input == "/jit":
+            print("Usage: /jit <skill_id> | <topic description>")
             continue
         if user_input.startswith("/jit "):
             spec = user_input.split(maxsplit=1)[1].strip()
@@ -261,6 +271,14 @@ def main() -> None:
             if show_telemetry:
                 print(f"  [base_core | {res['decode_tok_s']} tok/s | VRAM={res['peak_vram_mb']} MB]\n")
             continue
+        if user_input.startswith("/"):
+            cmd = user_input.split(maxsplit=1)[0]
+            print(f"Unknown command '{cmd}'. Type /help for available commands.")
+            continue
+
+        prev_user_msgs = [m["content"] for m in chat_history if m.get("role") == "user"]
+        context_parts = [p for p in [prev_user_msgs[-1] if prev_user_msgs else "", profile.bio] if p]
+        context_hint = " ".join(context_parts).strip() or None
 
         result = engine.generate(
             user_input,
@@ -270,6 +288,7 @@ def main() -> None:
             allow_page_fault=True,
             record_usage=True,
             history=chat_history,
+            context_hint=context_hint,
         )
 
         # Optional Auto-JIT compilation if an unresolved <NEED_SKILL> cold miss fired.

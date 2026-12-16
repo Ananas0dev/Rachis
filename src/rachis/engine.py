@@ -326,12 +326,13 @@ class RachisEngine:
         forced_initial_skill: str | None = None,
         record_usage: bool = True,
         history: list[dict[str, str]] | None = None,
+        context_hint: str | None = None,
     ) -> GenerationResult:
         """Execute end-to-end paged generation with base_core routing, history, fuzzy faults, and PEFT swapping."""
         if self.base_model is None or self.tokenizer is None:
             raise RuntimeError("Rachis Core is not loaded. Call load_frozen_spine() first.")
 
-        plan = self.crown.route(prompt, user_profile)
+        plan = self.crown.route(prompt, user_profile, context_hint=context_hint)
         base_system_msg = self._style_system_prompt(user_profile, neutral_prompt)
         trimmed_history = list(history[-12:]) if history else []
 

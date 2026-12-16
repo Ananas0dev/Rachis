@@ -353,33 +353,74 @@ class CrownRouter:
         refined = refined / np.sum(refined)
         return refined
 
-    def route(self, prompt: str, user_profile: UserProfile) -> MountPlan:
+    _CONTEXT_FOLLOWUP_CUES = {
+        "install",
+        "installs",
+        "update",
+        "upgrade",
+        "system",
+        "package",
+        "packages",
+        "error",
+        "errors",
+        "log",
+        "logs",
+        "script",
+        "code",
+        "parse",
+        "fix",
+        "gui",
+        "cli",
+        "it",
+        "that",
+        "this",
+        "conflict",
+        "conflicts",
+    }
+
+    def route(
+        self,
+        prompt: str,
+        user_profile: UserProfile,
+        context_hint: str | None = None,
+    ) -> MountPlan:
         """Score skills, apply Shadow-Confidence Gate, and build a MountPlan."""
         t0 = time.perf_counter()
         raw, probs, global_entropy, bm25_max, word_sim_max = self._compute_global_probs(prompt)
 
-        # If no semantic page has meaningful lexical overlap, route directly to the frozen base core.
+        # If no semantic page has lexical overlap, check optional context_hint on task/follow-up cues.
         if (
             bm25_max < self.config.base_core_min_bm25
             and word_sim_max < self.config.base_core_min_word_sim
         ):
-            routing_ms = (time.perf_counter() - t0) * 1000.0
-            global_scores = {
-                self.skills[i].skill_id: float(probs[i]) for i in range(len(self.skills))
-            }
-            return MountPlan(
-                primary_skill="base_core",
-                secondary_skills=[],
-                prefetch_skills=[],
-                composition_mode="base_only",
-                personal_affinity=0.0,
-                global_entropy=global_entropy,
-                disambiguation_hint=None,
-                tier_used="Tier1(base_core)",
-                routing_ms=routing_ms,
-                global_scores=global_scores,
-                combined_scores=global_scores,
-            )
+            prompt_words = set(re.findall(r"[a-z0-9_]+", prompt.lower()))
+            promoted = False
+            if context_hint and prompt_words.intersection(self._CONTEXT_FOLLOWUP_CUES):
+                c_raw, c_probs, c_ent, c_bm25, c_word = self._compute_global_probs(
+                    f"{prompt} {context_hint}"
+                )
+                if c_bm25 >= self.config.base_core_min_bm25 or c_word >= self.config.base_core_min_word_sim:
+                    raw, probs, global_entropy = c_raw, c_probs, c_ent
+                    promoted = True
+
+            if not promoted:
+                routing_ms = (time.perf_counter() - t0) * 1000.0
+                global_scores = {
+                    self.skills[i].skill_id: float(probs[i]) for i in range(len(self.skills))
+                }
+                return MountPlan(
+                    primary_skill="base_core",
+                    secondary_skills=[],
+                    prefetch_skills=[],
+                    composition_mode="base_only",
+                    personal_affinity=0.0,
+                    global_entropy=global_entropy,
+                    disambiguation_hint=None,
+                    tier_used="Tier1(base_core)",
+                    routing_ms=routing_ms,
+                    global_scores=global_scores,
+                    combined_scores=global_scores,
+                )
 
         sorted_idx = np.argsort(probs)[::-1]
         margin = float(probs[sorted_idx[0]] - probs[sorted_idx[1]]) if len(sorted_idx) > 1 else 1.0

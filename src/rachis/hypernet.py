@@ -327,7 +327,7 @@ class HyperLoRACompiler:
         self,
         engine: RachisEngine,
         task_description: str,
-        weight_prune_threshold: float = 0.12,
+        weight_prune_threshold: float = 0.35,
         lora_b_scale: float = 1.0,
     ) -> tuple[dict[str, torch.Tensor], dict[str, float], list[str], float, float, float]:
         if self.hypernet is None:
@@ -353,6 +353,9 @@ class HyperLoRACompiler:
         if not active_indices:
             best_i = int(torch.argmax(mean_weights).item())
             active_indices = [best_i]
+        active_indices = sorted(
+            active_indices, key=lambda i: float(mean_weights[i].item()), reverse=True
+        )[:2]
 
         active_sids = [self.basis_skills[i] for i in active_indices]
         top_basis_weights = {
@@ -470,7 +473,7 @@ class HyperLoRACompiler:
         skill_id: str,
         task_description: str,
         persist: bool = True,
-        weight_prune_threshold: float = 0.12,
+        weight_prune_threshold: float = 0.35,
     ) -> HyperSynthesisReport:
         """Synthesize and mount a new LoRA adapter in 0 gradient steps via HyperNet + QR-SVD."""
         t0 = time.perf_counter()
