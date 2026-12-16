@@ -94,6 +94,7 @@ Log these metrics identically across every experiment run so Stage 1, 2, and 3 r
 | **EXP-005** | 2026-12-16 | Stage 1 Polish + Onboarding | RTX 4070 Super 12GB / 32GB / G: NVMe | `Qwen/Qwen2.5-0.5B-Instruct` + `l3_peft_pf` + `Crown` v2 | ~1086 MB | 17.82–18.22 ms Turn-1 TTFT | ~23 tok/s | **PASS:** 8/10 held-out fuzzy page-fault recovery, 2/2 `base_core` pre-routes, 0/5 leaked tags, Turn-1 A/B divergence via 2.5–5.0 ms interview pre-warm |
 | **EXP-006** | 2026-12-16 | Phase 2 (Local JIT Compiler) | RTX 4070 Super 12GB / 32GB / G: NVMe | `Qwen/Qwen2.5-0.5B-Instruct` + `ministral-3-3b` teacher | 1555.74 MB (JIT train peak) | 19.97 s JIT compile $\rightarrow$ 7.50 ms cached TTFT | 20.73 tok/s | **PASS:** Fixed multi-turn GUI calculator regression; compiled new `linux_systemd` (8.27 MB, loss 0.0071) on the fly with persistence & zero forgetting |
 | **EXP-007** | 2026-12-16 | Phase 2 (HyperLoRA + QR-SVD) | RTX 4070 Super 12GB / 32GB / G: NVMe | `Qwen/Qwen2.5-0.5B-Instruct` + `LayerwiseHyperNet` (`24 x 6`) | `<= 1556 MB` | `362.31 ms` 0-step (**55.1x** vs JIT); `3.79 s` 6-step HyperInit | ~21–28 tok/s | **PASS (Speed, QR-SVD, Subspace HyperInit) / INSIGHT:** QR-SVD cut matrix error `2.59x` (`0.265` vs `0.686`); `subspace_scaled` won 6-step ablation (`2/2` vs `1/2`); boundary `<NEED_SKILL>` in basis adapters interfered with additive 0-step composition |
+| **EXP-008** | 2026-12-16 | Phase 3 (Semantic Paging vs MoE) | RTX 4070 Super 12GB / 32GB / G: NVMe | 4-Layer Causal Models (`dense_small` 2.60M vs 9.95M MoEs, 25% L1 budget) | 25% L1 Expert Budget (`4/16`) | `13.06` page faults vs `797.86` faults (`61.1x` fewer) | `1.66` vs `0.11` tok/s (102 GB NVMe proj.) | **PASS (`semantic_paged_moe`):** Lowest PPL (`1.80` vs `1.82` dense, `1.89` loc-MoE, `2.01` tok-MoE), `15.3x` fewer L1 misses, `15.1x` faster 102 GB NVMe throughput |
 
 ### Detailed Run Entry Template
 
@@ -255,3 +256,20 @@ Log these metrics identically across every experiment run so Stage 1, 2, and 3 r
   - Confirmed that **Subspace-Scaled `HyperInit`** (`scale=0.15`) resolves the cold-zero vs. hyper-full initialization dilemma for rapid 6-step out-of-span compilation.
 - **Next Action / Architectural Adjustment:**
   - Phase 2 complete! Ready for **Phase 3 (Locality-Trained Semantic Paging)** or upgrading the Spine to 3B–4B.
+
+---
+
+### Run ID: EXP-008 — Phase 3: Locality-Trained Semantic Paging vs. Standard Token-Level MoE
+- **Date:** 2026-12-16
+- **Hypothesis Tested:** H2 (eliminating SSD thrashing on extra-large sparse models via coarse-grained Semantic Paging vs. standard token-level MoE and soft token-level locality regularization)
+- **Config:** 8-domain + topic-pivot corpus (`vocab_size=887`, `1600` train / `200` held-out val sequences at `seq_len=128`, `100` single-domain + `100` mid-sequence topic-pivot). Identical 4-layer Transformer (`d_model=256`, `n_heads=4`), active-FLOP-matched across `dense_small` (`2.60M` params) and 3 `16`-expert Top-2 MoEs (`~9.95M` total params, `500` steps, `AdamW lr=1e-3`). LRU L1 cache simulation at `25%` VRAM budget (`4/16` experts/layer = `1` Semantic Page); 32-layer `102.4 GB` consumer-PC projection grounded on `EXP-001` measured `G:` NVMe (`42.33 ms / 48.07 MB`) & PCIe (`21.44 ms / 48.07 MB`). Raw artifact: [exp_008_phase3_locality_moe.json](../results/exp_008_phase3_locality_moe.json).
+- **Hardware:** NVIDIA GeForce RTX 4070 SUPER (12 GB VRAM), AMD Ryzen 9 9900X, 32 GB System RAM, `G:` NVMe SSD.
+- **Measurements:**
+  - **`dense_small` (`2.60M`):** Val PPL `1.82` (`single=2.01`, `pivot=1.64`), `5.33 s` train.
+  - **`token_moe` (`9.95M`, $\lambda_{\text{loc}}=0$):** Val PPL `2.01` (`single=2.48`, `pivot=1.64`), **`99.11%` I/O switch rate**, **`16.0/16`** experts touched/seq, **`797.86`** L1 misses/faults per 128 tokens $\rightarrow$ **`0.11 tok/s`** projected 102 GB NVMe (`0.22 tok/s` PCIe).
+  - **`locality_moe` (`9.95M`, $\lambda_{\text{loc}}=2.5$):** Val PPL `1.89` (`single=2.12`, `pivot=1.68`), `90.60%` switch rate, `15.99/16` experts touched/seq, `549.96` misses $\rightarrow$ `0.16 tok/s` NVMe (`0.32 tok/s` PCIe).
+  - **`semantic_paged_moe` (`9.95M`, 4 contiguous 4-expert pages, `chunk=16`):** **Lowest Val PPL `1.80` (`single=1.98`, `pivot=1.63`)**, **`32.38%` page-switch rate**, **`8.87/16`** unique experts/layer, **`52.26`** L1 misses (**`15.3×` fewer**), **`13.06`** SSD page faults (**`61.1×` fewer seeks**), **`1.66 tok/s`** projected 102 GB NVMe (**`15.1×` faster** than `token_moe`) / **`3.13 tok/s`** from L2 PCIe (`16/16` global experts active — zero expert collapse).
+- **Observations & Anomalies:**
+  - **Two major discoveries:** (1) Soft token-level locality penalties (`locality_moe`) only reduce L1 misses by ~31% (`797.86 -> 549.96`)—still causing catastrophic SSD thrashing; **coarse architectural chunk/page boundaries (`semantic_paged_moe`) are required** to achieve order-of-magnitude I/O reduction (`61.1×` fewer faults). (2) `semantic_paged_moe` converged faster and achieved lower validation PPL (`1.80`) than both `token_moe` (`2.01`) and `dense_small` (`1.82`) because restricting each chunk to 4 experts increases gradient density per expert.
+- **Next Action / Architectural Adjustment:**
+  - Explore longer prompt-locked segments + speculative top-2 L2 page prefetching to push single-domain L3 NVMe faults toward `<= 1` per prompt.

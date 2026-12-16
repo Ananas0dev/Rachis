@@ -1,0 +1,93 @@
+{
+  "experiment_id": "EXP-008",
+  "vocab_size": 887,
+  "results": {
+    "dense_small": {
+      "variant": "dense_small",
+      "total_params": 2595840,
+      "val_ce_all": 0.5974,
+      "val_ppl_all": 1.82,
+      "val_ppl_single": 2.01,
+      "val_ppl_pivot": 1.64,
+      "train_time_s": 5.33
+    },
+    "token_moe": {
+      "variant": "token_moe",
+      "total_params": 9949248,
+      "val_ce_all": 0.6997,
+      "val_ppl_all": 2.01,
+      "val_ppl_single": 2.48,
+      "val_ppl_pivot": 1.64,
+      "switch_rate_pct_all": 99.11,
+      "page_switch_rate_pct_all": 99.11,
+      "page_switch_rate_pct_single": 99.14,
+      "page_switch_rate_pct_pivot": 99.09,
+      "switch_rate_pct_single": 99.14,
+      "switch_rate_pct_pivot": 99.09,
+      "mean_unique_experts_per_layer": 16.0,
+      "mean_l1_misses_per_seq_4L": 797.86,
+      "mean_page_faults_per_seq_4L": 797.86,
+      "global_unique_experts_used": 16,
+      "projected_102gb_32L": {
+        "io_traffic_mb_per_128tok": 1276576.0,
+        "nvme_io_stall_ms": 1124141.1,
+        "pcie_io_stall_ms": 569373.6,
+        "eff_tok_s_nvme": 0.11,
+        "eff_tok_s_pcie": 0.22
+      },
+      "train_time_s": 31.1
+    },
+    "locality_moe": {
+      "variant": "locality_moe",
+      "total_params": 9949248,
+      "val_ce_all": 0.6361,
+      "val_ppl_all": 1.89,
+      "val_ppl_single": 2.12,
+      "val_ppl_pivot": 1.68,
+      "switch_rate_pct_all": 90.6,
+      "page_switch_rate_pct_all": 90.6,
+      "page_switch_rate_pct_single": 89.84,
+      "page_switch_rate_pct_pivot": 91.35,
+      "switch_rate_pct_single": 89.84,
+      "switch_rate_pct_pivot": 91.35,
+      "mean_unique_experts_per_layer": 15.99,
+      "mean_l1_misses_per_seq_4L": 549.96,
+      "mean_page_faults_per_seq_4L": 549.96,
+      "global_unique_experts_used": 16,
+      "projected_102gb_32L": {
+        "io_traffic_mb_per_128tok": 879936.0,
+        "nvme_io_stall_ms": 774863.6,
+        "pcie_io_stall_ms": 392465.7,
+        "eff_tok_s_nvme": 0.16,
+        "eff_tok_s_pcie": 0.32
+      },
+      "train_time_s": 31.19
+    },
+    "semantic_paged_moe": {
+      "variant": "semantic_paged_moe",
+      "total_params": 9953360,
+      "val_ce_all": 0.5853,
+      "val_ppl_all": 1.8,
+      "val_ppl_single": 1.98,
+      "val_ppl_pivot": 1.63,
+      "switch_rate_pct_all": 82.13,
+      "page_switch_rate_pct_all": 32.38,
+      "page_switch_rate_pct_single": 32.32,
+      "page_switch_rate_pct_pivot": 32.43,
+      "switch_rate_pct_single": 82.07,
+      "switch_rate_pct_pivot": 82.19,
+      "mean_unique_experts_per_layer": 8.87,
+      "mean_l1_misses_per_seq_4L": 52.26,
+      "mean_page_faults_per_seq_4L": 13.06,
+      "global_unique_experts_used": 16,
+      "projected_102gb_32L": {
+        "io_traffic_mb_per_128tok": 83584.0,
+        "nvme_io_stall_ms": 73603.3,
+        "pcie_io_stall_ms": 37279.8,
+        "eff_tok_s_nvme": 1.66,
+        "eff_tok_s_pcie": 3.13
+      },
+      "train_time_s": 32.38
+    }
+  }
+}
