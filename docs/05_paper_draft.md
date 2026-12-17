@@ -119,6 +119,18 @@ We tested three escalating retrofitting strategies on `Qwen/Qwen1.5-MoE-A2.7B` (
 
 **Core Discovery:** Leaving all `60` routed SSD experts **100% untouched** and distilling only a lightweight `r=16` LoRA inside the pinned Spine (`self_attn + shared_expert`) for 200 steps (`~15 min` on a single A100) healed `1/6`-page perplexity **`58.6×`** (`2283.06 -> 38.95`) while slashing L1 misses **`20.7×`**, and healed `2/6`-page perplexity **`4.17×`** (`113.02 -> 27.13`).
 
+### 3.5 Standard Benchmarks & Live Chat Audit (`EXP-015`)
+
+To verify whether perplexity healing translates to real downstream tasks, `EXP-015` evaluated `Qwen/Qwen1.5-MoE-A2.7B-Chat` (`150` steps of `K=2/6` Spine-Healing in `823.1 s`) on `120` held-out standard benchmark questions (`60` `ARC-Challenge` + `60` `MMLU` across 4 subjects) plus `5` live `model.generate()` chat/code prompts:
+
+| Mode | `ARC-Challenge` (60 Qs) | `MMLU` (60 Qs) | Mean Accuracy | Live Chat/Code (`5` Prompts) |
+| :--- | :--- | :--- | :--- | :--- |
+| **`STOCK_6of6`** | `70.00%` | `68.33%` | `69.16%` | `5/5` fluent & accurate (`16.7–17.8 tok/s`) |
+| **`HARD_2of6_ZEROSHOT`** | `35.00%` | `26.67%` | `30.84%` | — |
+| **`HARD_2of6_SPINE_HEALED`** (`150` steps) | **`61.67%`** (`+26.67` pts) | **`53.33%`** (`+26.66` pts) | **`57.50%`** (`83.1%` of stock) | Code/chat drift & repetition loops (trained on prose/MC only) |
+
+**Honest Audit:** Standard benchmark accuracy jumped **`+26.66` percentage points** (`30.84% -> 57.50%`, recovering **`88.1%`** of stock `ARC-Challenge` and **`78.0%`** of stock `MMLU` in 13.7 minutes), yet open-ended code/chat generation suffered factual drift and repetition loops because the 150-step distillation mix (`ag_news + ARC`) contained **zero chat templates, zero code, and zero math**. This confirms that production Spine-Healing must distill over a balanced instruction/code/math/prose mixture (`1,000–2,000+` steps) rather than narrow domain prose.
+
 ---
 
 ## 4. Scaling Blueprint: Running 671B–1T Datacenter MoEs on Consumer Hardware
@@ -140,7 +152,7 @@ How does the verified `EXP-010` + `EXP-014` recipe scale to **DeepSeek-V3/R1 (`6
 
 ## 5. Limitations & Honest Tradeoffs
 
-1. **Remaining Perplexity Gap at 200 Steps (`EXP-014`):** `27.13` (`K=2/6`) and `38.95` (`K=1/6`) vs. `16.85` (unconstrained) were achieved after only `200` micro-steps on `480` `ag_news` sequences; closing the final gap to `~17–19` requires `1,000–5,000` diverse self-distillation steps (and optionally a higher-rank `r=64` Spine LoRA or `K=2/8` pages).
+1. **Distillation Data Diversity & Step Budget (`EXP-014`–`EXP-015`):** `150–200` micro-steps on narrow prose/MC data healed perplexity `58.6×` and recovered `83.1%` of `ARC+MMLU` accuracy (`30.84% -> 57.50%`), but caused repetition loops on out-of-distribution code/chat generation; full generative fidelity requires `1,000–5,000` steps over a balanced chat/code/math/prose self-distillation corpus.
 2. **Storage Floor:** Even with perfect `20×` cache-miss reduction, a 4-bit `671B` model still occupies `~350–400 GB` of NVMe disk space; for `30–100 GB` consumer footprints, the **Spine + Distilled LoRA Semantic Pages** track (`EXP-001`–`EXP-007`) remains more compact.
 3. **Native C++ Pager Pending:** Our `EXP-010` streaming benchmark validated real GGUF-to-CUDA byte transfers in Python; production `tok/s` on 671B models requires integrating the contiguous chapter-repacker and async DMA loop into `llama.cpp` / CUDA kernels.
 

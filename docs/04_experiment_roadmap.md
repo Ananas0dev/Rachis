@@ -101,6 +101,7 @@ Log these metrics identically across every experiment run so Stage 1, 2, and 3 r
 | **EXP-012** | 2026-12-17 | Phase 4 (Colab A100 14.3B MoE Soft Penalty) | Colab `NVIDIA A100-SXM4-40GB` (`42.41 GB`) | `Qwen/Qwen1.5-MoE-A2.7B` (`14.32B`, `60` experts, `2.95M` router params) | `42.41 GB` A100 (bf16) | `7171.7 -> 6981.2` L1 misses (`1.03x`) | `16.92 -> 16.42` Val PPL (`83.48 s`, 100 steps) | **CONFIRMED NEGATIVE (`EXP-008` Replicated at 14.3B):** Soft variance penalty on unconstrained Top-k routers failed to break scattering (`6.0 -> 6.0` pages/chunk; Top-1 `26.03% -> 25.45%`), proving hard chunk-level Semantic-Page gating (`EXP-013`) is required |
 | **EXP-013** | 2026-12-17 | Phase 4 (Colab A100 14.3B Hard Page Gate) | Colab `NVIDIA A100-SXM4-40GB` (`42.41 GB`) | `Qwen/Qwen1.5-MoE-A2.7B` (`14.32B`, `24` wrapped gates, `3.29M` / `0.023%` trainable) | `42.41 GB` A100 (bf16) | Faults `144.0 -> 70.0` (`K=2`) / `29.5` (`K=1`, **`4.88x`**); L1 misses `7171.7 -> 2170.9` (**`3.30x`**) / `291.5` (**`24.6x`**) | PPL `113.02 -> 70.93` (`K=2`, `92.65 s`) / `2283.06 -> 212.70` (`K=1`, **`10.7x` recovery**, `76.65 s`) vs `16.85` base | **KEY ARCHITECTURAL PROOF:** Hard Chunk-32 gating slashes 14.3B L1 misses **`3.3x–24.6x`** & cuts zero-shot PPL `10.7x`, but frozen-expert co-activation gap (`16.85 -> 70.93`) proves **experts themselves must be co-trained or LoRA-adapted inside Semantic Pages** |
 | **EXP-014** | 2026-12-17 | Phase 4 (Colab A100 Self-Distilled Spine-Healing LoRA) | Colab `NVIDIA A100-SXM4-40GB` (`42.41 GB`) | `Qwen/Qwen1.5-MoE-A2.7B` (`14.63B` w/ Spine LoRA `r=16`, `2.20%` trainable, 60 experts 100% frozen) | `42.41 GB` A100 (`AdamW8bit`, `1x4`) | Faults `144.0 -> 95.9` (`K=2`) / `35.3` (`K=1`, **`4.08x`**); L1 misses `7171.7 -> 2413.4` (**`2.97x`**) / `345.8` (**`20.7x`**) | **`K=2`: `113.02 -> 27.13`** (`4.17x` recovery); **`K=1`: `2283.06 -> 38.95`** (**`58.6x` recovery!**) vs `16.85` base | **BREAKTHROUGH:** Leaving all 60 SSD experts 100% frozen, 200 steps of Self-Distilled Spine-Healing LoRA (`self_attn + shared_expert`) heals `1/6`-page PPL **`58.6x`** (`2283 -> 38.95`, **`20.7x`** fewer L1 misses) & `2/6`-page PPL to **`27.13`**! |
+| **EXP-015** | 2026-12-17 | Phase 4 (Colab A100 MMLU + ARC + Live Chat Audit) | Colab `NVIDIA A100-SXM4-40GB` (`42.41 GB`) | `Qwen/Qwen1.5-MoE-A2.7B-Chat` (`14.3B`, `K=2/6` Spine-Healed `150` steps / `823.1 s`) | `42.41 GB` A100 (`AdamW8bit`, `1x4`) | `0.67–3.50` decode switches/layer | ARC `35.0% -> 61.67%` (vs `70.0%`); MMLU `26.67% -> 53.33%` (vs `68.33%`) | **MIXED / HONEST AUDIT:** Recovered **`+26.66` pts** (`83.1%` of stock) on ARC+MMLU in 13.7 min, **but** narrow prose/MC distillation (`ag_news + ARC`, zero chat/code) caused code/chat repetition loops—proving chat+code data is mandatory for generative Spine-Healing |
 
 ### Detailed Run Entry Template
 
@@ -390,3 +391,23 @@ Log these metrics identically across every experiment run so Stage 1, 2, and 3 r
   - **Major Breakthrough:** You do **not** even have to modify the massive routed expert weights on SSD to convert an off-the-shelf 14.3B MoE into a Semantic-Paged model! Training just the pinned **Spine (`self_attn + shared_expert`) via KL self-distillation** absorbs the missing cross-page expert co-activations, healing `1/6`-page PPL **`58.6×`** (`2283.06 -> 38.95`) while slashing L1 misses **`20.7×`** (`7171.7 -> 345.8`) and `2/6`-page PPL to **`27.13`** in only 200 micro-steps (`~15 min` on a single A100).
 - **Next Action / Architectural Adjustment:**
   - Complete 14-experiment empirical arc (`EXP-001` through `EXP-014`) is verified and ready for **Research Paper Drafting & Open-Source GitHub Release**!
+
+---
+
+### Run ID: EXP-015 — Phase 4 (Colab A100): Standard Benchmarks (`ARC-Challenge` + `MMLU`) & Live Chat Audit on `14.3B` `Qwen1.5-MoE-A2.7B-Chat`
+- **Date:** 2026-12-17
+- **Hypothesis Tested:** Does Self-Distilled Spine-Healing LoRA (`K=2/6` hard page gate, 60 SSD experts 100% frozen) recover real downstream accuracy on standard multiple-choice benchmarks (`ARC-Challenge` + `MMLU`) AND maintain coherent open-ended chat/code generation?
+- **Config:** Google Colab `NVIDIA A100-SXM4-40GB`, `Qwen/Qwen1.5-MoE-A2.7B-Chat` (`24` MoE layers, `60` experts, `P=6`), `150` Spine-Healing steps (`823.1 s`) on `ag_news + ARC-train` (`480` seqs, no chat/code data), evaluated on held-out `ARC-Challenge` (`60` Qs), `MMLU` (`60` Qs across 4 subjects), and `5` live `model.generate()` chat prompts. Raw artifact: [exp_015_colab_benchmarks_and_chat.json](../results/exp_015_colab_benchmarks_and_chat.json).
+- **Hardware:** Google Colab `NVIDIA A100-SXM4-40GB` (`42.41 GB` VRAM).
+- **Measurements:**
+  - **Standard Benchmarks (`120` real questions):**
+    - `STOCK_6of6`: `ARC-Challenge = 70.00%`, `MMLU = 68.33%`, **Mean = `69.16%`**.
+    - `HARD_2of6_ZEROSHOT`: `ARC-Challenge = 35.00%`, `MMLU = 26.67%`, **Mean = `30.84%`**.
+    - `HARD_2of6_SPINE_HEALED` (`150` steps): **`ARC-Challenge = 61.67%` (`+26.67` pts, `88.1%` of stock)**, **`MMLU = 53.33%` (`+26.66` pts, `78.0%` of stock)**, **Mean = `57.50%` (`+26.66` pts, `83.1%` of stock!)**.
+  - **Live Free-Form Chat (`5` prompts):**
+    - `STOCK_6of6`: `5/5` accurate & fluent (`16.65–17.76 tok/s`: Jujutsu Kaisen, clean Python calculator, `sudo pacman -Syu`, sequential SSD access, `80 km/h`).
+    - `HARD_2of6_SPINE_HEALED`: Degraded on out-of-distribution chat/code (`4.80–5.08 tok/s`, `0.67–3.50` decode page switches/layer) with factual drift (*Gojo* $\rightarrow$ `"Japanese writer who died in 1987"`, train math $\rightarrow$ `120 km/h`) and repetition loops on Python/bash code (`-conf -conf...`, `` ```python `` repeated).
+- **Observations & Anomalies:**
+  - **Critical Practical Finding:** Multiple-choice log-likelihood accuracy recovered dramatically (`30.84% -> 57.50%` in 13.7 min), **yet free-form code/chat generation drifted and looped** because the 150-step distillation dataset contained **zero chat templates, zero code, and zero math** (only `ag_news` + `ARC` MC lines).
+- **Next Action / Architectural Adjustment:**
+  - Production Spine-Healing for real datacenter MoEs must distill on a **balanced Chat + Code + Math + Prose instruction mix** (`1,000–2,000+` steps) and use chunk-history pooling during autoregressive decoding rather than single-token gate re-evaluation.

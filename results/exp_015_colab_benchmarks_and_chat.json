@@ -1,0 +1,111 @@
+{
+  "experiment": "EXP-015",
+  "title": "Colab 14.3B MoE Standard Benchmarks (ARC-Challenge + MMLU) & Live Chat Comparison",
+  "gpu_name": "NVIDIA A100-SXM4-40GB",
+  "vram_gb": 42.41,
+  "model_id": "Qwen/Qwen1.5-MoE-A2.7B-Chat",
+  "num_layers": 24,
+  "num_experts": 60,
+  "num_pages": 6,
+  "heal_steps": 150,
+  "heal_time_s": 823.1,
+  "benchmarks": {
+    "stock_6of6": {
+      "tag": "STOCK_6of6",
+      "active_pages_cap": 6,
+      "arc_challenge_acc_pct": 70.0,
+      "mmlu_acc_pct": 68.33,
+      "mean_benchmark_acc_pct": 69.16
+    },
+    "hard_2of6_zeroshot": {
+      "tag": "HARD_2of6_ZEROSHOT",
+      "active_pages_cap": 2,
+      "arc_challenge_acc_pct": 35.0,
+      "mmlu_acc_pct": 26.67,
+      "mean_benchmark_acc_pct": 30.84
+    },
+    "hard_2of6_spine_healed": {
+      "tag": "HARD_2of6_SPINE_HEALED",
+      "active_pages_cap": 2,
+      "arc_challenge_acc_pct": 61.67,
+      "mmlu_acc_pct": 53.33,
+      "mean_benchmark_acc_pct": 57.5
+    }
+  },
+  "live_chat": {
+    "stock_6of6": [
+      {
+        "prompt": "Who is Gojo Satoru? Answer in 2 concise sentences.",
+        "reply": "Gojo Satoru is a fictional character from the anime and manga series \"Jujutsu Kaisen.\" He is a powerful sorcerer and a member of the Tokyo Metropolitan Magic Technical College, known for his expertise in curse techniques and his distinctive long hair.",
+        "tokens": 55,
+        "tok_s": 16.65,
+        "mean_page_switches_per_layer": 0.0
+      },
+      {
+        "prompt": "Write a short Python function that implements a basic calculator (+, -, *, /) with division-by-zero handling.",
+        "reply": "Here's a simple Python function that implements a basic calculator with division-by-zero handling:\n\n```python\ndef calculate(num1, operator, num2):\n    if operator == '+':\n        return num1 + num2\n    elif operator == '-':\n        return num1 - num2\n    elif operator == '*':\n        return num1 * num2\n    elif operator == '/':\n        if num2 != 0:\n            return num1 / num2\n        else:\n            return \"Error: Division by zero is not allowed.\"\n    else:\n        return \"Error: Invalid operator.\"",
+        "tokens": 120,
+        "tok_s": 17.73,
+        "mean_page_switches_per_layer": 0.0
+      },
+      {
+        "prompt": "How do I update Arch Linux and install a package cleanly using pacman without partial-upgrade conflicts?",
+        "reply": "To update Arch Linux and install a package cleanly using `pacman`, follow these steps:\n\n1. Update package lists: Run the following command to get the latest package information:\n```\nsudo pacman -Syu\n```\nThis command fetches updates for all packages currently installed on your system.\n\n2. Update individual packages: If you want to update only specific packages, use the `--needed` flag to avoid updating other packages that might have dependencies:\n```\nsudo pacman -Su --needed\n```\nReplace `package_name` with the name of the package you want to update.\n\n3.",
+        "tokens": 120,
+        "tok_s": 17.72,
+        "mean_page_switches_per_layer": 0.0
+      },
+      {
+        "prompt": "Explain in 3 bullet points why loading AI experts in 32-word chapters is faster on an SSD than loading random experts per word.",
+        "reply": "1. Sequential Access: SSDs utilize sequential access, where data is read in a continuous stream from the beginning to the end of a file. This means that when loading a chapter with AI experts, all the relevant information is stored contiguously, allowing for quick and direct access without the need to search through non-related data.\n2. Reduced seeks: In contrast to HDDs, which require multiple disk rotations to find the required data, SSDs have no mechanical components like spinning disks or moving heads. This results in fewer and shorter seek times, as the necessary data can be directly accessed without interrupt",
+        "tokens": 120,
+        "tok_s": 17.76,
+        "mean_page_switches_per_layer": 0.0
+      },
+      {
+        "prompt": "If a train travels 120 km in 1.5 hours, what is its average speed in km/h? Show the quick calculation.",
+        "reply": "To calculate the average speed of the train, you can use the formula:\n\n\\[ \\text{Average speed} = \\frac{\\text{Distance}}{\\text{Time}} \\]\n\nGiven that the distance is 120 km and the time is 1.5 hours, you can plug these values into the formula:\n\n\\[ \\text{Average speed} = \\frac{120 \\text{ km}}{1.5 \\text{ hours}} \\]\n\n\\[ \\text{Average speed} = 80 \\text{ km/h} \\]\n\nSo, the train's",
+        "tokens": 120,
+        "tok_s": 17.64,
+        "mean_page_switches_per_layer": 0.0
+      }
+    ],
+    "hard_2of6_spine_healed": [
+      {
+        "prompt": "Who is Gojo Satoru? Answer in 2 concise sentences.",
+        "reply": "Gojo Satoru was a Japanese writer who died in 1987.",
+        "tokens": 19,
+        "tok_s": 4.92,
+        "mean_page_switches_per_layer": 0.88
+      },
+      {
+        "prompt": "Write a short Python function that implements a basic calculator (+, -, *, /) with division-by-zero handling.",
+        "reply": "Here's a short Python function that implements a basic calculator with division-by-zero handling:\n\n```python\ndef calculate(x, y):\n    # Handle division-by-zero by adding the constant 100 to the result.\n    return (x + y) 100\n\n```\n\nThe function `calculate` takes two arguments: x and y, and returns the result of their addition, divided by zero. The result is returned with a constant added to it, to ensure that the result is not zero.\n\n```python\n```python\n```python\n```python\n```python",
+        "tokens": 118,
+        "tok_s": 5.08,
+        "mean_page_switches_per_layer": 3.5
+      },
+      {
+        "prompt": "How do I update Arch Linux and install a package cleanly using pacman without partial-upgrade conflicts?",
+        "reply": "To update your Arch Linux system, you can use the `pacman` command to install new packages and remove outdated ones. This will ensure that you have the most recent version of the software available for your system. To do this, open a terminal and run the following command:\n\n```cat /pacman/paconf/pacman.conf | /pacman/bin/pacman -conf -conf -conf -conf -conf -conf -conf -conf -conf -conf -conf -conf -conf -conf -conf -conf -conf -conf -conf -conf -conf -conf -conf",
+        "tokens": 120,
+        "tok_s": 5.08,
+        "mean_page_switches_per_layer": 3.38
+      },
+      {
+        "prompt": "Explain in 3 bullet points why loading AI experts in 32-word chapters is faster on an SSD than loading random experts per word.",
+        "reply": "The SSD has a smaller capacity and faster read/write speed than a hard drive, which allows it to load AI experts in 32-word chapters that are shorter and more efficient than loading random experts per word.",
+        "tokens": 43,
+        "tok_s": 5.01,
+        "mean_page_switches_per_layer": 1.71
+      },
+      {
+        "prompt": "If a train travels 120 km in 1.5 hours, what is its average speed in km/h? Show the quick calculation.",
+        "reply": "The train's average speed is 120 km/h.",
+        "tokens": 14,
+        "tok_s": 4.8,
+        "mean_page_switches_per_layer": 0.67
+      }
+    ]
+  }
+}
