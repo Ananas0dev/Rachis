@@ -447,3 +447,27 @@ Log these metrics identically across every experiment run so Stage 1, 2, and 3 r
   - **Direct implication for `671B` DeepSeek-R1:** Naive static shredding without healing is fast but unusable. Together with `EXP-014`/`EXP-015`, this confirms that **one-time cloud Spine-Healing / REAP-style pruning + balanced instruction distillation** (starting from a clean `Q4_K_M` or `BF16` checkpoint rather than a 2-bit quant) is strictly required to preserve intelligence when shrinking expert count.
 - **Next Action / Architectural Adjustment:**
   - Retain `src/rachis/gguf_shredder.py` as the verified raw-quantized GGUF slicer; next step toward usable `671B` consumer shredding requires cloud-side REAP/Spine-Healing before exporting the sliced GGUF, plus a cleaner baseline quant (`Q4_K_M` / `BF16`) for future quality comparisons.
+
+---
+
+### Run ID: EXP-018 — Colab A100: Adaptive-`K` Dynamic Fragment Paging + Balanced Healing on World-Standard Benchmarks
+- **Date:** 2026-12-17
+- **Hypothesis Tested:** If 100% of a `14.3B` pretrained MoE's `60` experts (`6` fragments of 10 experts/layer) are preserved on disk/RAM, can a rolling 32-token `AdaptiveKPagedRouterGate` (`K in {1, 2, 3}`, `cum_mass_thresh=0.56`, `hysteresis_tau=0.08`) paired with `250` steps of **Elastic-`K` Matryoshka Spine-Healing** on a balanced 4-pillar chat/code/math/science mix preserve both multiple-choice AND open-ended multi-step generative accuracy across 6 world-standard benchmarks?
+- **Config:** Google Colab `NVIDIA A100-SXM4-40GB` (`42.41 GB` VRAM), `Qwen/Qwen1.5-MoE-A2.7B-Chat` (`24` layers, `60` frozen experts, `6` fragments, `100.0%` experts retained), [rachis_exp018_colab_adaptive_k_world_bench.ipynb](../notebooks/rachis_exp018_colab_adaptive_k_world_bench.ipynb). Healed `250` steps (`grad_accum=4`, `seq_len=256`, `lr=2.5e-4`, `1612.66 s` = `26.9 min`) sampling $K \in \{1,2,3\}$ (`0.25/0.50/0.25`) on `HuggingFaceH4/ultrachat_200k` + `iamtarun/python_code_instructions_18k_alpaca` + `openai/gsm8k` + `ARC-train` + `ag_news`. Raw artifact: [exp_018_colab_adaptive_k_world_bench.json](../results/exp_018_colab_adaptive_k_world_bench.json).
+- **Hardware:** Google Colab `NVIDIA A100-SXM4-40GB` (`42.41 GB` VRAM).
+- **Measurements:**
+  - **Multiple-Choice World Benchmarks:**
+    - `STOCK_6of6` (`6.00/6`, `100%` experts): `MMLU-Pro = 27.14%`, `GPQA Diamond = 22.00%`, `ARC-Challenge = 70.00%`.
+    - `ADAPTIVE_K_ZEROSHOT` (`2.98–3.00/6`, `49.7–50.0%` experts): `MMLU-Pro = 15.71%`, `GPQA Diamond = 26.00%`, `ARC-Challenge = 38.33%`.
+    - `ADAPTIVE_K_HEALED` (`2.51–2.65/6`, `41.9–44.2%` experts): **`MMLU-Pro = 20.00%`** (`73.7%` of stock), **`GPQA Diamond = 22.00%`** (`100%` of stock), **`ARC-Challenge = 70.00%`** (**`100%` of stock**, up from `61.67%` in `EXP-015`).
+    - `FIXED_2of6_HEALED` (`2.00/6`, `33.3%` experts): `MMLU-Pro = 15.71%`, `GPQA Diamond = 34.00%` (noisy at `N=50`), `ARC-Challenge = 53.33%`.
+  - **Generative Multi-Step World Benchmarks (Honest Audit):**
+    - `STOCK_6of6`: `HumanEval pass@1 = 44.00%`, `MATH-500 = 24.00%`, `IFEval = 28.00%` prompt (`30.30%` rules).
+    - `ADAPTIVE_K_HEALED` (`2.42–2.52/6` fragments = `40.4–42.0%` experts, `0.62–0.85` decode switches/layer): **`HumanEval pass@1 = 4.00%`** (`-91%` relative drop), **`MATH-500 = 0.00%`** (total wipeout), **`IFEval = 8.00%`** prompt (`12.12%` rules).
+  - **Live Chat Telemetry (`5` prompts):**
+    - Rolling 32-token decode window + balanced chat mix **eliminated infinite repetition loops** (`0.25–0.71` decode switches/layer, clean EOS stops on `3/5` prompts, `39.7–43.4%` active experts, Layer 0 genuinely switched active fragments `[0, 1, 2]` vs `[1, 2, 3]` across domains).
+    - **However, factual & coding quality degraded severely:** Gojo Satoru $\rightarrow$ `"Shoichi's Slay, a young ninja"`, Python calculator leaked Chinese `"减"`/`"乘"` + invalid syntax (`=+input(...)`, `if ...: else:`), Arch Linux invented `p pacman -s` / `-c`, and train math emitted GSM8K bracket markup `<<120/1.5=60>>60 km/h`.
+- **Observations & Anomalies:**
+  - **Core Scientific Discovery — The MC-vs-Generative Mirage:** Single-token multiple-choice benchmarks (`ARC-Challenge = 70.00%`, matching `100%` of stock!) completely mask catastrophic multi-step compounding errors (`HumanEval 44% -> 4%`, `MATH-500 24% -> 0%`, `IFEval 28% -> 8%`) when frozen pretrained MoE experts holding entangled factual and syntax weights are masked out post-hoc.
+- **Next Action / Architectural Adjustment:**
+  - Document `EXP-018` alongside `EXP-012`–`EXP-017` as the completed empirical proof boundary: post-hoc coarse fragment capping on standard pretrained MoEs cannot preserve multi-step coding/math via short LoRA Spine-Healing alone — lossless coarse fragment paging requires from-scratch/continued pretraining with coarse page boundaries (`EXP-008`/Lory), while immediate local PC usage relies on compact dense/quantized models or full RAM+GPU MoEs sized to fit hardware.

@@ -164,6 +164,19 @@ To verify the end-to-end speed vs. intelligence tradeoff in native C++/CUDA Olla
 
 **Key Takeaway:** Crossing back under the 12 GB VRAM cliff eliminates Windows WDDM shared-memory spilling and yields a real **`19.5×–22.6×`** C++/CUDA throughput speedup (`2.71 -> 52.75 -> 61.25 tok/s`). However, **zero-shot expert shredding destroys intelligence** (`50%` loops/hallucinates; `75%` collapses completely)—confirming directly on consumer hardware that scaling to `671B` models (e.g., `48/256` experts) requires **one-time cloud Spine-Healing / REAP-style pruning** (`EXP-014`–`EXP-015`) over a clean `Q4_K_M`/`BF16` checkpoint prior to export.
 
+### 3.8 Adaptive-`K` Dynamic Fragment Paging & The MC-vs-Generative Mirage (`EXP-018`)
+
+To eliminate static expert ditching while fixing `EXP-015`'s decode-looping bug, `EXP-018` kept **100% of the 60 experts** (`6` fragments) of `Qwen/Qwen1.5-MoE-A2.7B-Chat` intact, introduced a rolling 32-token `AdaptiveKPagedRouterGate` (`K in {1, 2, 3}`, `cum_mass_thresh=0.56`, `hysteresis_tau=0.08`), and trained `250` steps of **Elastic-`K` Matryoshka Spine-Healing** (`26.9 min` on A100) over a balanced 4-pillar chat (`UltraChat`) + Python (`Code Alpaca`) + math (`GSM8K`) + science (`ARC`) mix, evaluated across 6 official world-standard benchmarks:
+
+| Variant | Mean `K` / `%` Experts | `MMLU-Pro` | `GPQA` | `ARC-C` | `HumanEval pass@1` | `MATH-500` | `IFEval` (Prompt / Rule) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`STOCK_6of6`** | `6.00/6` (`100%`) | `27.14%` | `22.00%` | `70.00%` | **`44.00%`** | **`24.00%`** | **`28.00%`** / `30.30%` |
+| **`ADAPTIVE_K_ZEROSHOT`** | `2.98–3.00/6` (`50%`) | `15.71%` | `26.00%` | `38.33%` | — | — | — |
+| **`ADAPTIVE_K_HEALED`** | `2.42–2.65/6` (`40–44%`) | `20.00%` | `22.00%` | **`70.00%`** | **`4.00%`** | **`0.00%`** | **`8.00%`** / `12.12%` |
+| **`FIXED_2of6_HEALED`** | `2.00/6` (`33.3%`) | `15.71%` | `34.00%` | `53.33%` | — | — | — |
+
+**Core Scientific Discovery (The MC-vs-Generative Mirage):** While the rolling decode window eliminated infinite repetition loops (`0.25–0.71` decode switches/layer, clean EOS termination on `3/5` live prompts) and `ARC-Challenge` recovered **`70.00%` (`100%` of stock)** using only `41.9%` of experts, **multi-step generative benchmarks still collapsed** (`HumanEval 44% -> 4%`, `MATH-500 24% -> 0%`, `IFEval 28% -> 8%`), alongside factual hallucination and `GSM8K` markup bleed (`<<120/1.5=60>>`) in live chat. Single-token multiple-choice accuracy masks autoregressive compounding failure across `100–200` tokens when frozen pretrained experts with entangled syntax/factual weights are omitted per chunk.
+
 ---
 
 ## 4. Scaling Blueprint: Running 671B–1T Datacenter MoEs on Consumer Hardware
@@ -185,7 +198,7 @@ How does the verified `EXP-010` + `EXP-014` recipe scale to **DeepSeek-V3/R1 (`6
 
 ## 5. Limitations & Honest Tradeoffs
 
-1. **Distillation Data Diversity & Step Budget (`EXP-014`–`EXP-015`):** `150–200` micro-steps on narrow prose/MC data healed perplexity `58.6×` and recovered `83.1%` of `ARC+MMLU` accuracy (`30.84% -> 57.50%`), but caused repetition loops on out-of-distribution code/chat generation; full generative fidelity requires `1,000–5,000` steps over a balanced chat/code/math/prose self-distillation corpus.
+1. **The MC-vs-Generative Mirage & Pretraining vs. Post-Hoc Patching (`EXP-014`–`EXP-015`, `EXP-018`):** Even after fixing decode thrashing with a rolling 32-token window and distilling `250` steps on a balanced 4-pillar chat/code/math mix (`UltraChat + Code + GSM8K + ARC`), post-hoc hard fragment capping (`40–44%` active experts) on a frozen pretrained MoE collapsed multi-step coding (`HumanEval 44% -> 4%`), competition math (`MATH-500 24% -> 0%`), and strict instruction following (`IFEval 28% -> 8%`) despite matching `100%` of stock `ARC-Challenge` (`70%`). Lossless coarse fragment paging requires **from-scratch or continued pretraining with coarse fragment boundaries** (`EXP-008` / Lory) rather than lightweight LoRA adaptation over frozen entangled experts.
 2. **Storage Floor:** Even with perfect `20×` cache-miss reduction, a 4-bit `671B` model still occupies `~350–400 GB` of NVMe disk space; for `30–100 GB` consumer footprints, the **Spine + Distilled LoRA Semantic Pages** track (`EXP-001`–`EXP-007`) remains more compact.
 3. **Native C++ Pager Pending:** Our `EXP-010` streaming benchmark validated real GGUF-to-CUDA byte transfers in Python; production `tok/s` on 671B models requires integrating the contiguous chapter-repacker and async DMA loop into `llama.cpp` / CUDA kernels.
 

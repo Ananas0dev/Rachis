@@ -53,6 +53,7 @@ This repository is structured so every design note maps directly to a section of
 | **Phase 4: Real DeepSeek-Arch GGUF Paging, Upgraded Spine & Colab 14B** | Real `GLM-4.7-Flash` GGUF->GPU streaming (`EXP-010`), `ministral-3-3b` Spine (`EXP-011`), Colab A100 `14.3B` `Qwen1.5-MoE` Spine-Healing (`EXP-012`–`EXP-014`) & MMLU/ARC + Chat Audit (`EXP-015`) | **Complete (`EXP-010`–`EXP-015` Verified)** |
 | **Phase 5: Topic-Graph Waiter, Isolation & Elastic VRAM** | Weighted `SemanticTopicGraph`, multi-turn history-shift isolation, personal learned edges & Elastic VRAM scaling (`4–24 GB`, `EXP-016`) | **Complete (`EXP-016` Verified)** |
 | **Phase 6: Real Raw-Quantized GGUF Shredder** | Streaming disk-to-disk `deepseek2` GGUF expert slicer (`gguf_shredder.py`) tested live in C++/CUDA Ollama (`64/64` vs `32/64` vs `16/64`, `EXP-017`) | **Complete (`EXP-017` Verified — `19.5×–22.6×` speed, confirms healing required)** |
+| **Phase 7: Adaptive-`K` World Benchmarks** | Rolling 32-token `AdaptiveKPagedRouterGate` + balanced Elastic-`K` healing (`100%` experts kept) tested on `MMLU-Pro`, `GPQA`, `ARC`, `HumanEval`, `MATH-500`, `IFEval` (`EXP-018`) | **Complete (`EXP-018` Verified — `100%` stock ARC, reveals MC-vs-Generative collapse)** |
 
 ---
 
