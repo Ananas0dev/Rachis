@@ -16,6 +16,7 @@ from .engine import GenerationResult
 from .jit import _ollama_request
 from .mmu import MountTelemetry
 from .personalization import UserProfile
+from .topic_graph import ElasticVRAMBudget, SemanticTopicGraph
 
 DEFAULT_SPINE_MODEL = "ministral-3-3b-instruct-2512-q4-k-m:latest"
 DEFAULT_SPECIALIST_MODEL = "glm-4.7-flash-uncen-hrt-neo-code-max-imat-d-au-iq2-m:latest"
@@ -32,6 +33,8 @@ class OllamaRachisEngine:
         spine_model: str = DEFAULT_SPINE_MODEL,
         specialist_model: str = DEFAULT_SPECIALIST_MODEL,
         ollama_models_dir: Path = Path(r"G:\LMmodels"),
+        vram_budget_gb: float = 12.0,
+        topic_graph: SemanticTopicGraph | None = None,
     ) -> None:
         self.config = config
         self.crown = crown
@@ -39,11 +42,29 @@ class OllamaRachisEngine:
         self.spine_model = spine_model
         self.specialist_model = specialist_model
         self.ollama_models_dir = Path(ollama_models_dir)
+        self.topic_graph = topic_graph or SemanticTopicGraph()
+        self.elastic_budget = ElasticVRAMBudget.from_vram_gb(vram_budget_gb)
         self._base_url: str | None = None
         self._proc: subprocess.Popen | None = None
         self._l1_cards: OrderedDict[str, str] = OrderedDict()
         self._l2_cards: OrderedDict[str, str] = OrderedDict()
         self._last_vram_mb: float = 0.0
+        self._history_skills: list[str] = []
+        self._last_skill: str | None = None
+        self._last_prompt: str | None = None
+        self.last_history_isolated: bool = False
+        self.last_waiter_note: str = ""
+        self.last_prefetch_l1: list[str] = []
+        self.last_prefetch_l2: list[str] = []
+
+    def set_vram_budget_gb(self, vram_gb: float) -> ElasticVRAMBudget:
+        """Adjust Elastic VRAM scaling tier live without reloading the Spine."""
+        self.elastic_budget = ElasticVRAMBudget.from_vram_gb(vram_gb)
+        while len(self._l1_cards) > self.elastic_budget.l1_page_slots:
+            self._l1_cards.popitem(last=False)
+        while len(self._l2_cards) > self.elastic_budget.l2_ram_slots:
+            self._l2_cards.popitem(last=False)
+        return self.elastic_budget
 
     def _ensure_ollama(self, required_model: str) -> str:
         if self._base_url is not None:
@@ -118,6 +139,39 @@ class OllamaRachisEngine:
     def _card_path(self, skill_id: str) -> Path:
         return self.l3_store_dir / skill_id / "skill_card.json"
 
+    def _read_card_text(self, skill_id: str) -> str:
+        card_file = self._card_path(skill_id)
+        meta_file = self.l3_store_dir / skill_id / "skill_meta.json"
+        parts: list[str] = []
+        desc = self.crown.skill_map.get(skill_id)
+        if desc is not None:
+            parts.append(f"Semantic Page [{desc.name}]: {desc.description}")
+            if desc.keywords:
+                parts.append("Keywords: " + ", ".join(desc.keywords[:12]))
+        if card_file.exists():
+            data = json.loads(card_file.read_text(encoding="utf-8"))
+            if data.get("summary"):
+                parts.append(str(data["summary"]))
+            if data.get("facts"):
+                parts.append("Verified Facts: " + " | ".join(str(x) for x in data["facts"]))
+        elif meta_file.exists():
+            meta = json.loads(meta_file.read_text(encoding="utf-8"))
+            if meta.get("description"):
+                parts.append(str(meta["description"]))
+        return "\n".join(parts) if parts else f"Active Semantic Page: {skill_id}"
+
+    def _put_l1(self, skill_id: str, card: str) -> None:
+        self._l1_cards[skill_id] = card
+        self._l1_cards.move_to_end(skill_id)
+        while len(self._l1_cards) > max(1, self.elastic_budget.l1_page_slots):
+            self._l1_cards.popitem(last=False)
+
+    def _put_l2(self, skill_id: str, card: str) -> None:
+        self._l2_cards[skill_id] = card
+        self._l2_cards.move_to_end(skill_id)
+        while len(self._l2_cards) > max(1, self.elastic_budget.l2_ram_slots):
+            self._l2_cards.popitem(last=False)
+
     def _mount_skill_card(self, skill_id: str) -> tuple[str, MountTelemetry]:
         t0 = time.perf_counter()
         if skill_id in self._l1_cards:
@@ -127,34 +181,12 @@ class OllamaRachisEngine:
         elif skill_id in self._l2_cards:
             card = self._l2_cards[skill_id]
             self._l2_cards.move_to_end(skill_id)
-            self._l1_cards[skill_id] = card
-            if len(self._l1_cards) > max(2, self.config.l1_max_slots):
-                self._l1_cards.popitem(last=False)
+            self._put_l1(skill_id, card)
             tier = "L2"
         else:
-            card_file = self._card_path(skill_id)
-            meta_file = self.l3_store_dir / skill_id / "skill_meta.json"
-            parts: list[str] = []
-            desc = self.crown.skill_map.get(skill_id)
-            if desc is not None:
-                parts.append(f"Semantic Page [{desc.name}]: {desc.description}")
-                if desc.keywords:
-                    parts.append("Keywords: " + ", ".join(desc.keywords[:12]))
-            if card_file.exists():
-                data = json.loads(card_file.read_text(encoding="utf-8"))
-                if data.get("summary"):
-                    parts.append(str(data["summary"]))
-                if data.get("facts"):
-                    parts.append("Verified Facts: " + " | ".join(str(x) for x in data["facts"]))
-            elif meta_file.exists():
-                meta = json.loads(meta_file.read_text(encoding="utf-8"))
-                if meta.get("description"):
-                    parts.append(str(meta["description"]))
-            card = "\n".join(parts) if parts else f"Active Semantic Page: {skill_id}"
-            self._l2_cards[skill_id] = card
-            self._l1_cards[skill_id] = card
-            if len(self._l1_cards) > max(2, self.config.l1_max_slots):
-                self._l1_cards.popitem(last=False)
+            card = self._read_card_text(skill_id)
+            self._put_l2(skill_id, card)
+            self._put_l1(skill_id, card)
             tier = "L3"
 
         ms = (time.perf_counter() - t0) * 1000.0
@@ -169,12 +201,17 @@ class OllamaRachisEngine:
         )
         return card, tel
 
+    def prefetch_skill_card_to_l1(self, skill_id: str) -> None:
+        if skill_id in self._l1_cards or skill_id == "base_core":
+            return
+        card = self._l2_cards.get(skill_id) or self._read_card_text(skill_id)
+        self._put_l2(skill_id, card)
+        self._put_l1(skill_id, card)
+
     def prefetch_skill_card_to_l2(self, skill_id: str) -> None:
         if skill_id in self._l1_cards or skill_id in self._l2_cards or skill_id == "base_core":
             return
-        desc = self.crown.skill_map.get(skill_id)
-        card = f"Semantic Page [{desc.name}]: {desc.description}" if desc else f"Skill: {skill_id}"
-        self._l2_cards[skill_id] = card
+        self._put_l2(skill_id, self._read_card_text(skill_id))
 
     @staticmethod
     def _build_system_prompt(
@@ -248,10 +285,17 @@ class OllamaRachisEngine:
         record_usage: bool = True,
     ) -> GenerationResult:
         plan = self.crown.route(prompt, user_profile, context_hint=context_hint)
-        if record_usage and not force_base and plan.primary_skill != "base_core":
-            user_profile.record_usage(plan.primary_skill)
-            for pf in plan.prefetch_skills:
-                self.prefetch_skill_card_to_l2(pf)
+
+        isolated, iso_reason = self.topic_graph.should_isolate_history(
+            prev_skill=self._last_skill,
+            curr_skill=plan.primary_skill,
+            prompt_text=prompt,
+            prev_prompt_text=self._last_prompt,
+            profile=user_profile,
+        )
+        self.last_history_isolated = isolated
+        self.last_waiter_note = iso_reason
+        effective_history = [] if isolated else history
 
         telemetries: list[MountTelemetry] = []
         skill_cards: list[str] = []
@@ -266,10 +310,40 @@ class OllamaRachisEngine:
                 skill_cards.append(card)
                 telemetries.append(tel)
 
+        self.last_prefetch_l1 = []
+        self.last_prefetch_l2 = []
+        if record_usage and not force_base and plan.primary_skill != "base_core":
+            user_profile.record_usage(plan.primary_skill)
+            if self._last_skill:
+                user_profile.record_topic_transition(self._last_skill, plan.primary_skill)
+            self._history_skills.append(plan.primary_skill)
+            self._history_skills = self._history_skills[-12:]
+
+            ranked = self.topic_graph.rank_prefetch_candidates(
+                active_skill=plan.primary_skill,
+                history_skills=self._history_skills,
+                profile=user_profile,
+                all_skill_ids=list(self.crown.skill_map.keys()),
+            )
+            l1_extra = max(0, self.elastic_budget.l1_page_slots - len(mounted))
+            for cand_id, _ in ranked[:l1_extra]:
+                self.prefetch_skill_card_to_l1(cand_id)
+                self.last_prefetch_l1.append(cand_id)
+            for cand_id, _ in ranked[l1_extra : l1_extra + self.elastic_budget.l2_ram_slots]:
+                self.prefetch_skill_card_to_l2(cand_id)
+                self.last_prefetch_l2.append(cand_id)
+            for pf in plan.prefetch_skills:
+                if pf not in self.last_prefetch_l1 and pf not in self.last_prefetch_l2:
+                    self.prefetch_skill_card_to_l2(pf)
+
+        if not force_base:
+            self._last_skill = plan.primary_skill
+            self._last_prompt = prompt
+
         sys_prompt = self._build_system_prompt(user_profile, skill_cards, force_base=force_base)
         messages: list[dict[str, str]] = [{"role": "system", "content": sys_prompt}]
-        if history:
-            messages.extend(history[-10:])
+        if effective_history:
+            messages.extend(effective_history[-10:])
         messages.append({"role": "user", "content": prompt})
 
         target_model = self.specialist_model if use_specialist else self.spine_model

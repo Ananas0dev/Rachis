@@ -1,0 +1,177 @@
+{
+  "experiment": "EXP-016",
+  "title": "Weighted Semantic Topic-Graph Waiter, Topic-Shift History Isolation & Elastic VRAM Budget",
+  "workload_turns": 36,
+  "elastic_vram_comparison": [
+    {
+      "vram_gb": 4.0,
+      "reactive": {
+        "vram_gb": 4.0,
+        "tier_label": "laptop_4gb",
+        "l1_slots": 1,
+        "l2_slots": 3,
+        "mode": "reactive_no_graph",
+        "l1_hits": 0,
+        "l2_hits": 14,
+        "l3_cold_misses": 22,
+        "l1_hit_pct": 0.0,
+        "l1_plus_l2_hit_pct": 38.9,
+        "cold_miss_pct": 61.1,
+        "total_swap_io_ms": 1231.42
+      },
+      "graph_waiter": {
+        "vram_gb": 4.0,
+        "tier_label": "laptop_4gb",
+        "l1_slots": 1,
+        "l2_slots": 3,
+        "mode": "graph_waiter_elastic",
+        "l1_hits": 0,
+        "l2_hits": 31,
+        "l3_cold_misses": 5,
+        "l1_hit_pct": 0.0,
+        "l1_plus_l2_hit_pct": 86.1,
+        "cold_miss_pct": 13.9,
+        "total_swap_io_ms": 876.29
+      },
+      "io_latency_reduction": 1.41
+    },
+    {
+      "vram_gb": 8.0,
+      "reactive": {
+        "vram_gb": 8.0,
+        "tier_label": "mainstream_8gb",
+        "l1_slots": 2,
+        "l2_slots": 5,
+        "mode": "reactive_no_graph",
+        "l1_hits": 6,
+        "l2_hits": 15,
+        "l3_cold_misses": 15,
+        "l1_hit_pct": 16.7,
+        "l1_plus_l2_hit_pct": 58.3,
+        "cold_miss_pct": 41.7,
+        "total_swap_io_ms": 956.59
+      },
+      "graph_waiter": {
+        "vram_gb": 8.0,
+        "tier_label": "mainstream_8gb",
+        "l1_slots": 2,
+        "l2_slots": 5,
+        "mode": "graph_waiter_elastic",
+        "l1_hits": 12,
+        "l2_hits": 22,
+        "l3_cold_misses": 2,
+        "l1_hit_pct": 33.3,
+        "l1_plus_l2_hit_pct": 94.4,
+        "cold_miss_pct": 5.6,
+        "total_swap_io_ms": 556.42
+      },
+      "io_latency_reduction": 1.72
+    },
+    {
+      "vram_gb": 12.0,
+      "reactive": {
+        "vram_gb": 12.0,
+        "tier_label": "desktop_12gb",
+        "l1_slots": 4,
+        "l2_slots": 8,
+        "mode": "reactive_no_graph",
+        "l1_hits": 14,
+        "l2_hits": 13,
+        "l3_cold_misses": 9,
+        "l1_hit_pct": 38.9,
+        "l1_plus_l2_hit_pct": 75.0,
+        "cold_miss_pct": 25.0,
+        "total_swap_io_ms": 659.79
+      },
+      "graph_waiter": {
+        "vram_gb": 12.0,
+        "tier_label": "desktop_12gb",
+        "l1_slots": 4,
+        "l2_slots": 8,
+        "mode": "graph_waiter_elastic",
+        "l1_hits": 30,
+        "l2_hits": 5,
+        "l3_cold_misses": 1,
+        "l1_hit_pct": 83.3,
+        "l1_plus_l2_hit_pct": 97.2,
+        "cold_miss_pct": 2.8,
+        "total_swap_io_ms": 149.74
+      },
+      "io_latency_reduction": 4.41
+    },
+    {
+      "vram_gb": 24.0,
+      "reactive": {
+        "vram_gb": 24.0,
+        "tier_label": "workstation_24gb",
+        "l1_slots": 8,
+        "l2_slots": 12,
+        "mode": "reactive_no_graph",
+        "l1_hits": 25,
+        "l2_hits": 2,
+        "l3_cold_misses": 9,
+        "l1_hit_pct": 69.4,
+        "l1_plus_l2_hit_pct": 75.0,
+        "cold_miss_pct": 25.0,
+        "total_swap_io_ms": 424.03
+      },
+      "graph_waiter": {
+        "vram_gb": 24.0,
+        "tier_label": "workstation_24gb",
+        "l1_slots": 8,
+        "l2_slots": 12,
+        "mode": "graph_waiter_elastic",
+        "l1_hits": 34,
+        "l2_hits": 1,
+        "l3_cold_misses": 1,
+        "l1_hit_pct": 94.4,
+        "l1_plus_l2_hit_pct": 97.2,
+        "cold_miss_pct": 2.8,
+        "total_swap_io_ms": 64.01
+      },
+      "io_latency_reduction": 6.62
+    }
+  ],
+  "personal_graph_divergence": {
+    "person_a_py_math": 0.5947,
+    "person_b_py_math": 0.44,
+    "person_a_fish_cook": 0.3025,
+    "person_b_fish_cook": 0.5587,
+    "person_a_edges": {
+      "python_data": {
+        "math_algorithms": 0.3438,
+        "linux_systemd": 0.25
+      },
+      "math_algorithms": {
+        "python_data": 0.3438
+      },
+      "linux_systemd": {
+        "python_data": 0.125,
+        "arch_pacman": 0.25
+      },
+      "arch_pacman": {
+        "linux_systemd": 0.125,
+        "arch_aur": 0.3438
+      },
+      "arch_aur": {
+        "arch_pacman": 0.3438
+      }
+    },
+    "person_b_edges": {
+      "outdoors_fishing": {
+        "cooking_nutrition": 0.5694
+      },
+      "cooking_nutrition": {
+        "outdoors_fishing": 0.5694
+      }
+    }
+  },
+  "live_isolation": {
+    "trap_gojo_to_ltt_isolated": true,
+    "isolation_reason": "fresh_entity_topic_shift",
+    "ltt_clean_no_anime_bleed": true,
+    "ltt_snippet": "**LTT** can refer to different things depending on the context:\n\n1. **Linux Terminal Toolkit (LTK)** \u2013 A discontinued terminal emulator for Linux.\n2. **Light Traffic Time (LTT)** \u2013 A concept in traffic management or sche",
+    "followup_fib_to_unittest_preserved": true,
+    "followup_unittest_valid": true
+  }
+}

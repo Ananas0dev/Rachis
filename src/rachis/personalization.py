@@ -18,6 +18,7 @@ class UserProfile:
     style_preference: str = "concise"
     onboarded: bool = False
     bio: str = ""
+    topic_edges: dict[str, dict[str, float]] = field(default_factory=dict)
 
     def record_usage(self, skill_id: str, weight: float = 1.0, decay: float = 0.85) -> None:
         """Update decayed usage affinities after a skill mount."""
@@ -25,6 +26,25 @@ class UserProfile:
             self.skill_affinities[existing_id] *= decay
         self.skill_affinities[skill_id] = self.skill_affinities.get(skill_id, 0.0) + weight
         self.interaction_count += 1
+
+    def record_topic_transition(self, prev_skill: str, curr_skill: str, lr: float = 0.25) -> None:
+        """Strengthen personalized transition weights between real skills across turns."""
+        if (
+            not prev_skill
+            or not curr_skill
+            or prev_skill == "base_core"
+            or curr_skill == "base_core"
+            or prev_skill == curr_skill
+        ):
+            return
+        row_fwd = self.topic_edges.setdefault(prev_skill, {})
+        old_fwd = float(row_fwd.get(curr_skill, 0.0))
+        row_fwd[curr_skill] = round(min(1.0, (1.0 - lr) * old_fwd + lr), 4)
+
+        row_rev = self.topic_edges.setdefault(curr_skill, {})
+        old_rev = float(row_rev.get(prev_skill, 0.0))
+        rev_lr = 0.5 * lr
+        row_rev[prev_skill] = round(min(1.0, (1.0 - rev_lr) * old_rev + rev_lr), 4)
 
     def get_prior(self, skill_id: str) -> float:
         """Return normalized affinity prior in [0, 1] for a given skill."""
@@ -48,6 +68,7 @@ class UserProfile:
             "style_preference": self.style_preference,
             "onboarded": self.onboarded,
             "bio": self.bio,
+            "topic_edges": self.topic_edges,
         }
         path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         return path
@@ -59,6 +80,12 @@ class UserProfile:
         if not path.exists():
             return cls(user_id=user_id)
         data = json.loads(path.read_text(encoding="utf-8"))
+        raw_edges = data.get("topic_edges", {})
+        parsed_edges = {
+            str(k): {str(nk): float(nv) for nk, nv in v.items()}
+            for k, v in raw_edges.items()
+            if isinstance(v, dict)
+        }
         return cls(
             user_id=data["user_id"],
             skill_affinities={k: float(v) for k, v in data.get("skill_affinities", {}).items()},
@@ -68,6 +95,7 @@ class UserProfile:
             style_preference=str(data.get("style_preference", "concise")),
             onboarded=bool(data.get("onboarded", False)),
             bio=str(data.get("bio", "")),
+            topic_edges=parsed_edges,
         )
 
 

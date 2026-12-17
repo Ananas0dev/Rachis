@@ -29,6 +29,8 @@ from rachis import (
 
 HELP_TEXT = """Commands:
   /deep <prompt>               Escalate one turn to on-demand 30B-class GLM-4.7-Flash specialist (unloads after)
+  /vram <gb>                   Set Elastic VRAM budget (e.g. /vram 4, /vram 8, /vram 12, /vram 24)
+  /graph                       Show weighted Semantic Topic-Graph neighborhoods for your profile
   /profile                     Show active user's affinities, bio, style, and delta version
   /switch <user_id>            Switch or onboard another local user profile (clears turn history)
   /interview                   Re-run the 3-question Cold-Start Onboarding Interview
@@ -90,6 +92,12 @@ def main() -> None:
         help=f"On-demand /deep specialist in G:\\LMmodels (default: {DEFAULT_SPECIALIST_MODEL})",
     )
     parser.add_argument(
+        "--vram-gb",
+        type=float,
+        default=12.0,
+        help="Elastic VRAM budget in GB controlling L1/L2 page residency (default: 12.0)",
+    )
+    parser.add_argument(
         "--teacher",
         default=DEFAULT_SPINE_MODEL,
         help="Local Ollama teacher model in G:\\LMmodels for /jit",
@@ -124,9 +132,11 @@ def main() -> None:
             l3_store_dir=adapter_dir,
             spine_model=args.spine_model,
             specialist_model=args.specialist_model,
+            vram_budget_gb=args.vram_gb,
         )
         print(
-            f"RACHIS Smart Spine ready: {args.spine_model} (<= 4 GB VRAM) | "
+            f"RACHIS Smart Spine ready: {args.spine_model} | "
+            f"Elastic={engine.elastic_budget.tier_label} (L1={engine.elastic_budget.l1_page_slots}, L2={engine.elastic_budget.l2_ram_slots}) | "
             f"/deep specialist={args.specialist_model}{extra_msg}"
         )
     else:
@@ -189,6 +199,9 @@ def main() -> None:
             if isinstance(engine, OllamaRachisEngine):
                 print(
                     {
+                        "elastic_tier": engine.elastic_budget.tier_label,
+                        "l1_slots": engine.elastic_budget.l1_page_slots,
+                        "l2_slots": engine.elastic_budget.l2_ram_slots,
                         "L1_cards": list(engine._l1_cards.keys()),
                         "L2_cards": list(engine._l2_cards.keys()),
                         "active_vram_mb": engine.get_active_vram_mb(),
@@ -196,6 +209,28 @@ def main() -> None:
                 )
             else:
                 print(mmu.stats())
+            continue
+        if user_input.startswith("/vram "):
+            if not isinstance(engine, OllamaRachisEngine):
+                print("/vram slider requires `--backend ollama`.")
+                continue
+            try:
+                gb = float(user_input.split(maxsplit=1)[1].strip())
+                eb = engine.set_vram_budget_gb(gb)
+                print(f"[Elastic VRAM] {eb.vram_gb:.1f} GB ({eb.tier_label}) -> L1_slots={eb.l1_page_slots}, L2_slots={eb.l2_ram_slots}")
+            except ValueError:
+                print("Usage: /vram <gb> (e.g. /vram 4, /vram 8, /vram 12, /vram 24)")
+            continue
+        if user_input == "/graph":
+            if not isinstance(engine, OllamaRachisEngine):
+                print("/graph requires `--backend ollama`.")
+                continue
+            all_ids = [s.skill_id for s in crown.skills]
+            anchor = engine._last_skill if (engine._last_skill and engine._last_skill != "base_core") else all_ids[0]
+            neigh = engine.topic_graph.top_neighbors(anchor, all_ids, profile=profile, top_k=5)
+            print(f"[Topic Graph for '{profile.user_id}'] anchor={anchor} -> neighbors={neigh}")
+            if profile.topic_edges:
+                print(f"  Learned personal transitions: {profile.topic_edges}")
             continue
         if user_input == "/interview":
             profile, _ = OnboardingInterview.run_interactive(
@@ -411,6 +446,14 @@ def main() -> None:
                 f"  [mounted={result.mounted_skills} | {tiers} | H={result.mount_plan.global_entropy:.2f} "
                 f"| {result.decode_tok_s} tok/s | VRAM={result.peak_vram_mb} MB{fault_note}]"
             )
+            if isinstance(engine, OllamaRachisEngine):
+                if engine.last_history_isolated:
+                    print(f"  [Graph Waiter] Isolated unrelated prior history ({engine.last_waiter_note})")
+                if engine.last_prefetch_l1 or engine.last_prefetch_l2:
+                    print(
+                        f"  [Graph Waiter Prefetch ({engine.elastic_budget.tier_label})] "
+                        f"L1={engine.last_prefetch_l1} | L2={engine.last_prefetch_l2}"
+                    )
             if result.mount_plan.disambiguation_hint:
                 print(f"  [Crown Hint] {result.mount_plan.disambiguation_hint}")
             print()

@@ -9,6 +9,7 @@ from .mmu import MountTelemetry, WeightMMU, ties_merge_state_dicts
 from .ollama_spine import DEFAULT_SPECIALIST_MODEL, DEFAULT_SPINE_MODEL, OllamaRachisEngine
 from .onboarding import OnboardingInterview, OnboardingResult
 from .personalization import SleepConsolidator, UserProfile, VerifiedExperience
+from .topic_graph import ElasticVRAMBudget, SemanticTopicGraph
 
 __all__ = [
     "RachisConfig",
@@ -35,4 +36,6 @@ __all__ = [
     "HyperSynthesisReport",
     "LayerwiseHyperNet",
     "qr_svd_low_rank_sum",
+    "SemanticTopicGraph",
+    "ElasticVRAMBudget",
 ]

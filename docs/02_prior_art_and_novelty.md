@@ -15,6 +15,13 @@ This document grounds **RACHIS** (*Routing-Aware Coarse Hierarchical Intelligent
 | **Engram** | Cheng et al. (DeepSeek-AI, Jan 2026) | [arXiv:2601.07372](https://arxiv.org/abs/2601.07372) | Conditional memory module with $O(1)$ n-gram hash lookups offloaded to host RAM/CXL, freeing GPU HBM for reasoning. | Strong validation of RACHIS's "Rachis Core in VRAM + Knowledge in RAM/SSD" split; RACHIS adds user-divergent caching and JIT skills. |
 | **Titans** | Behrouz et al. (Google Research) | [arXiv:2501.00663](https://arxiv.org/abs/2501.00663) | Pairs short-term attention with a neural long-term memory module updated dynamically at test time. | Validates test-time neural memory; RACHIS isolates persistent adaptation into sleep-time verified user deltas to avoid live poisoning. |
 | **Text-to-LoRA** | Charakorn et al. (Sakana AI, ICML 2025) | [arXiv:2506.06105](https://arxiv.org/abs/2506.06105) | Meta-learned hypernetwork synthesizes task-specific LoRA weights from natural-language task descriptions in one forward pass. | Serves as the foundation for RACHIS's Stage 2 **JIT Weight Compiler** on cold-cache misses. |
+| **Drag-and-Drop LLMs (DnD)** | Liang et al. (Jun 2025) | [arXiv:2506.16406](https://arxiv.org/abs/2506.16406) | Prompt-conditioned hyper-convolutional decoder maps unlabeled prompts directly to LoRA weights in seconds. | Confirms prompt-to-LoRA synthesis is well-established; RACHIS focuses on the caching/OS layer rather than claiming to invent hypernetworks. |
+| **Lory** | Zhong et al. (COLM 2024) | [arXiv:2405.03133](https://arxiv.org/abs/2405.03133) | Causal segment routing splits token streams into fixed segments, enabling prompt/sequence-level expert persistence. | Prior art for segment-level MoE routing; RACHIS builds a user-level topic graph & OS hierarchy above segment routing. |
+| **FlashMoE** | Edge MoE Systems (Jan 2026) | [arXiv:2601.17063](https://arxiv.org/abs/2601.17063) | ML-based cache replacement and block-level staging for SSD-backed edge MoE inference. | Establishes SSD-backed cache replacement; RACHIS adds user-history & weighted semantic topic-graph prefetching. |
+| **Cache-Aware Joint Router Adaptation** | Memory-Efficient MoE (Sep 2026) | [arXiv:2609.04895](https://arxiv.org/abs/2609.04895) | Post-training framework jointly adapting routers/backbones for cache reuse during batch-1 offloaded decoding. | Closely adjacent to our `EXP-012`–`EXP-014` ablations; confirms cache-aware router post-training is an active 2026 line. |
+| **Edge0** | Serving 35B MoEs from SSD (Sep 2026) | [arXiv:2609.18063](https://arxiv.org/abs/2609.18063) | Streams 35B MoEs from SSD in ~3 GiB active memory via trained per-layer 1-step prerouters + unmerged recovery LoRA. | **Critical prior art:** Solves low-level SSD expert prefetching without hard expert amputation; RACHIS layers *above* Edge0-style streaming rather than reinventing it. |
+| **Stepped MoE** | Apple Research (Oct 2026) | [arXiv:2610.07348](https://arxiv.org/abs/2610.07348) | Segment-level routing every $S$ tokens with configurable elastic inference complexity for on-device bandwidth limits. | Directly establishes elastic segment-level MoE routing; RACHIS extends elasticity to user-level VRAM budget sliders & topic-graph pre-warming. |
+| **Spatio-Temporal Expert Prefetching / PreScope** | Zhao et al. (2025–2026) | arXiv (2025–2026) | Predicts correlated expert paths across adjacent layers and tokens to overlap PCIe DMA with compute. | Operates purely at 1-layer/1-token expert level; RACHIS adds a *macro-level* weighted topic graph (`CS <-> Math <-> Linux`) conditioned on multi-turn chat history & user personality. |
 | **TIES-Merging** | Yadav et al. (NeurIPS 2023) | [arXiv:2306.01708](https://arxiv.org/abs/2306.01708) | Training-free merging of task deltas via Trim, Elect Sign, and Disjoint Merge to reduce interference. | Used by RACHIS's Weight MMU when multi-domain prompts force overlapping adapter slots. |
 
 ---
@@ -33,18 +40,18 @@ This document grounds **RACHIS** (*Routing-Aware Coarse Hierarchical Intelligent
 
 ---
 
-## 3. What Is Genuinely Novel? (The Unification Gap)
+## 3. Honest Novelty Audit: What Exists vs. What RACHIS Uniquely Contributes
 
-Prior work solves individual pieces of the local-AI bottleneck in separate silos:
-- **Systems papers** (*LLM in a Flash*, *PowerInfer*) optimize static weight streaming, but cannot synthesize new skills or personalize over time.
-- **Memory architectures** (*Engram*, *Memory Layers*, *Titans*) decouple factual storage from reasoning, but do not provide an OS-style local cache hierarchy with user-specific weight divergence.
-- **Adapter synthesis** (*Text-to-LoRA*) generates weights from text, but lacks a multi-tier paging engine, mid-generation fault recovery, or safe continuous personalization.
+An honest audit of 2024–2026 literature shows that **the low-level mechanics of SSD MoE streaming, segment-level routing, and text-to-LoRA synthesis are already solved by dedicated systems**:
+- **SSD MoE Streaming & Segment Routing:** *Edge0* (`arXiv:2609.18063`), *Stepped MoE* (`arXiv:2610.07348`), *Lory* (`arXiv:2405.03133`), *FlashMoE* (`arXiv:2601.17063`), and *Cache-Aware Joint Router Adaptation* (`arXiv:2609.04895`) already address low-level SSD expert prefetching, segment routing, and recovery LoRAs.
+- **On-the-Fly Adapter Generation:** *Text-to-LoRA* (`arXiv:2506.06105`) and *Drag-and-Drop LLMs* (`arXiv:2506.16406`) already establish prompt-to-LoRA hypernetworks.
+- **Micro-Level Co-Activation Prefetching:** *PreScope* and *Spatio-Temporal Expert Prefetching* already correlate experts across adjacent layers.
 
-RACHIS targets **three specific unbridged gaps**:
+RACHIS therefore **does not claim to invent SSD offloading, segment routing, or hypernetworks**. Instead, RACHIS sits **one abstraction layer above** those engines as a **Personal Semantic Memory OS**, targeting three genuinely under-explored gaps:
 
-1. **Prompt-Level Semantic Weight Paging with Speculative Prefetching:** Instead of paying NVMe read penalties on every token (which makes standard MoE offloading slow), RACHIS aligns storage blocks with **semantic skill boundaries** and prefetches L3 $\rightarrow$ L2 during user typing.
-2. **Model-Initiated `<NEED_SKILL>` Page Faults with KV-Cache Continuity:** Existing dynamic LoRA servers assume the router knows every required skill *before* generation starts. RACHIS enables the frozen Rachis Core to pause mid-stream, request missing capabilities via `<NEED_SKILL>`, and resume without discarding its KV cache.
-3. **Shadow-Confidence Personalization + Verified Sleep-Time Weight Consolidation:** Formalizes how two instances (Person A vs. Person B) can diverge in fast local priors (*"How do I fish?"* $\rightarrow$ river vs. phishing) while staying convergent on explicit queries and immune to live hallucination poisoning.
+1. **History- & Personality-Aware Weighted Topic-Graph Waiter (`CS <-> Math <-> Linux`):** Existing MoE prefetchers only inspect the current hidden state 1 layer/token ahead. RACHIS tracks multi-turn chat history, user personality/bio, and an adaptive **weighted semantic topic graph** whose edge weights evolve per user (`record_topic_transition`), pre-warming related topics into L1/L2 *before* the user pivots—and isolating unrelated chat history on sharp topic shifts to stop context poisoning.
+2. **Shadow-Confidence Personalization with Canonical Convergence ("How Do I Fish?" Paradox):** Formalizes how two local instances (Person A vs. Person B) diverge in fast local cache priors on high-entropy ambiguous queries while converging identically on explicit cross-domain prompts, combined with model-initiated `<NEED_SKILL>` page faults and verified sleep-time consolidation.
+3. **Elastic User-Controlled VRAM Scaling Over Semantic Neighborhoods:** Translates a user-chosen VRAM budget (`4 / 8 / 12 / 24 GB`) directly into how many weighted graph-neighbor pages remain resident in L1 VRAM vs. warm in L2 RAM vs. cold on L3 SSD, scaling smoothly from low-VRAM laptops to desktop GPUs without changing the underlying model.
 
 ---
 

@@ -2,7 +2,7 @@
 
 **Authors:** Ananas & RACHIS Research Project  
 **Date:** December 2026  
-**Repository:** Local Research Prototype (`g:\AItmp`, Experiments `EXP-001`–`EXP-014`)
+**Repository:** Local Research Prototype (`g:\AItmp`, Experiments `EXP-001`–`EXP-016`)
 
 ---
 
@@ -31,6 +31,14 @@ Our empirical analysis (`EXP-008`, `EXP-010`, `EXP-012`) isolates the exact bott
 1. **Spatial & Temporal Coarseness:** Group experts or modular skills into contiguous **Semantic Pages** locked across `16–32` token chunks (or full prompts/sessions), amortizing PCIe/NVMe transfers across dozens of tokens instead of paying per-token seek overhead.
 2. **Hierarchical Memory Paging + Personalization:** Pin a compact **Rachis Core (Spine)** permanently in L1 GPU VRAM, cache warm user-specific pages in L2 system RAM, and keep the cold library on L3 NVMe SSD—allowing two users (Person A vs. Person B) to experience fast, personally tailored defaults on ambiguous queries while converging identically on explicit cross-domain facts.
 3. **Spine-Healing Retrofitting for Pretrained MoEs:** Rather than re-training 100B+ MoE experts from scratch, retrofit existing checkpoints by wrapping routers in a **Hard Chunk-32 Page Gate** and healing cross-page co-activation loss exclusively inside the pinned Spine (`self_attn + shared_expert`) via KL self-distillation.
+
+---
+
+## 1.5 Honest Positioning Against Concurrent 2024–2026 Literature
+
+Recent work has independently solved several low-level pieces of consumer MoE execution: **Lory** (`arXiv:2405.03133`) and Apple's **Stepped MoE** (`arXiv:2610.07348`) formalize segment-level routing; **Edge0** (`arXiv:2609.18063`) serves 35B MoEs from SSD in ~3 GiB via trained 1-step look-ahead prerouters + unmerged recovery LoRA (avoiding the generative drift our hard `2/6` amputation hit in `EXP-015`); **Cache-Aware Joint Router Adaptation** (`arXiv:2609.04895`) and **FlashMoE** (`arXiv:2601.17063`) optimize batch-1 expert caching; **Spatio-Temporal Expert Prefetching** / **PreScope** correlate experts across adjacent layers; and **Text-to-LoRA** (`arXiv:2506.06105`) / **Drag-and-Drop LLMs** (`arXiv:2506.16406`) establish prompt-to-LoRA hypernetworks.
+
+Accordingly, **RACHIS does not claim to invent low-level SSD paging or hypernetworks.** Our distinct contribution is the **Personal Semantic Memory OS layer** sitting above any Edge0/Stepped-MoE-style streaming engine: combining multi-turn chat history, user personality, an adaptive **Weighted Topic Co-Activation Graph** (`CS <-> Math <-> Linux`) with topic-shift history isolation, **Shadow-Confidence A/B divergence with canonical convergence**, and an **Elastic VRAM Budget** scaling active neighborhood residency from `4 GB` to `24 GB`.
 
 ---
 
@@ -130,6 +138,19 @@ To verify whether perplexity healing translates to real downstream tasks, `EXP-0
 | **`HARD_2of6_SPINE_HEALED`** (`150` steps) | **`61.67%`** (`+26.67` pts) | **`53.33%`** (`+26.66` pts) | **`57.50%`** (`83.1%` of stock) | Code/chat drift & repetition loops (trained on prose/MC only) |
 
 **Honest Audit:** Standard benchmark accuracy jumped **`+26.66` percentage points** (`30.84% -> 57.50%`, recovering **`88.1%`** of stock `ARC-Challenge` and **`78.0%`** of stock `MMLU` in 13.7 minutes), yet open-ended code/chat generation suffered factual drift and repetition loops because the 150-step distillation mix (`ag_news + ARC`) contained **zero chat templates, zero code, and zero math**. This confirms that production Spine-Healing must distill over a balanced instruction/code/math/prose mixture (`1,000–2,000+` steps) rather than narrow domain prose.
+
+### 3.6 Weighted Topic-Graph Waiter, History Isolation & Elastic VRAM Scaling (`EXP-016`)
+
+To test RACHIS's distinct OS-layer contribution above low-level prefetchers, `EXP-016` implemented `SemanticTopicGraph` + `ElasticVRAMBudget` (`4 / 8 / 12 / 24 GB`) and evaluated a 36-turn multi-domain workflow grounded on `EXP-001` swap latencies (`0.007 / 21.44 / 42.33 ms`):
+
+| VRAM Budget (`L1, L2` slots) | Reactive LRU (`L1%` / `L1+L2%` / Cold `L3` / I/O ms) | Weighted Graph Waiter (`L1%` / `L1+L2%` / Cold `L3` / I/O ms) | I/O Reduction |
+| :--- | :--- | :--- | :--- |
+| **`4.0 GB`** (`1, 3`) | `0.0%` / `38.9%` / `22` / `1231.4 ms` | `0.0%` / **`86.1%`** / **`5`** / `876.3 ms` | **`1.41×`** |
+| **`8.0 GB`** (`2, 5`) | `16.7%` / `58.3%` / `15` / `956.6 ms` | `33.3%` / **`94.4%`** / **`2`** / `556.4 ms` | **`1.72×`** |
+| **`12.0 GB`** (`4, 8`) | `38.9%` / `75.0%` / `9` / `659.8 ms` | **`83.3%`** / **`97.2%`** / **`1`** / `149.7 ms` | **`4.41×`** |
+| **`24.0 GB`** (`8, 12`) | `69.4%` / `75.0%` / `9` / `424.0 ms` | **`94.4%`** / **`97.2%`** / **`1`** / `64.0 ms` | **`6.62×`** |
+
+Personal transition learning cleanly diverged (`Person A` learned `python<->math = 0.5947` vs. `Person B = 0.4400`; `Person B` learned `fishing<->cooking = 0.5587` vs. `Person A = 0.3025`), and live `ministral-3-3b` topic-shift isolation intercepted `"who is Gojo Satoru?" -> "what is LTT?"` (`fresh_entity_topic_shift`, eliminating anime bleed) while preserving multi-turn coding follow-ups (`"write a python fibonacci function" -> "now add a unit test for it"`).
 
 ---
 

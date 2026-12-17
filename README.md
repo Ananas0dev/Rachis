@@ -51,6 +51,7 @@ This repository is structured so every design note maps directly to a section of
 | **Phase 2: JIT Adapter Synthesis** | Local teacher-distilled JIT (`EXP-006`) + sub-second HyperLoRA QR-SVD & Subspace-Scaled HyperInit (`EXP-007`) | **Complete (EXP-006 & EXP-007 Verified)** |
 | **Phase 3: Locality-Trained Semantic Paging** | Locality-regularized semantic pages, hysteresis page-locking, and 3-tier RAM/async prefetch vs. token MoE (`EXP-008`, `EXP-009`) | **Complete (EXP-008 & EXP-009 Verified)** |
 | **Phase 4: Real DeepSeek-Arch GGUF Paging, Upgraded Spine & Colab 14B** | Real `GLM-4.7-Flash` GGUF->GPU streaming (`EXP-010`), `ministral-3-3b` Spine (`EXP-011`), Colab A100 `14.3B` `Qwen1.5-MoE` Spine-Healing (`EXP-012`–`EXP-014`) & MMLU/ARC + Chat Audit (`EXP-015`) | **Complete (`EXP-010`–`EXP-015` Verified)** |
+| **Phase 5: Topic-Graph Waiter, Isolation & Elastic VRAM** | Weighted `SemanticTopicGraph`, multi-turn history-shift isolation, personal learned edges & Elastic VRAM scaling (`4–24 GB`, `EXP-016`) | **Complete (`EXP-016` Verified)** |
 
 ---
 
@@ -71,10 +72,10 @@ This repository is structured so every design note maps directly to a section of
 Launch the interactive assistant (now defaulting to the smart **`ministral-3-3b` Spine** at `2.53 GB` VRAM / `~143 tok/s` + on-demand `/deep` `GLM-4.7-Flash` escalation, or `--backend peft` for the 0.5B HyperLoRA PoC):
 
 ```powershell
-E:\Anaconda_all\NAnaconda\envs\gpu_env\python.exe g:\AItmp\scripts\chat_rachis.py --user ananas
+E:\Anaconda_all\NAnaconda\envs\gpu_env\python.exe g:\AItmp\scripts\chat_rachis.py --user ananas --vram-gb 12
 ```
 
-Inside chat: use `/deep <prompt>` to escalate a tough question to `GLM-4.7-Flash` (auto-unloads afterward), `/jit <skill_id> | <topic>` to save a new persistent Semantic Page, `/skills` to list pages, `/switch <user_id>` for another user, or `/interview` to re-run onboarding. For `EXP-006/007` LoRA synthesis, pass `--backend peft --auto-jit` and use `/hyper`.
+Inside chat: use `/vram <gb>` to slide the Elastic VRAM budget live (`4 / 8 / 12 / 24`), `/graph` to inspect your personal weighted Semantic Topic Graph, `/deep <prompt>` to escalate a tough question to `GLM-4.7-Flash` (auto-unloads afterward), `/jit <skill_id> | <topic>` to save a new persistent Semantic Page, `/skills` to list pages, `/switch <user_id>` for another user, or `/interview` to re-run onboarding. For `EXP-006/007` LoRA synthesis, pass `--backend peft --auto-jit` and use `/hyper`.
 
 ---
 
