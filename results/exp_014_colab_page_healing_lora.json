@@ -1,0 +1,57 @@
+{
+  "experiment": "EXP-014",
+  "title": "Colab Real 14.3B MoE Self-Distilled Spine-Healing LoRA + Hard Chunk-32 Paging",
+  "gpu_name": "NVIDIA A100-SXM4-40GB",
+  "vram_gb": 42.41,
+  "model_id": "Qwen/Qwen1.5-MoE-A2.7B",
+  "lora_r": 16,
+  "lora_target_regex": ".*(self_attn\\.(q|k|v|o)_proj|shared_expert\\.(gate|up|down)_proj)$",
+  "num_layers": 24,
+  "num_experts": 60,
+  "top_k": 4,
+  "num_pages": 6,
+  "experts_per_page": 10,
+  "total_params": 14634977424,
+  "trainable_params": 322191504,
+  "train_steps_per_mode": 200,
+  "train_time_2page_s": 937.33,
+  "train_time_1page_s": 901.12,
+  "results": {
+    "unconstrained_6of6": {
+      "tag": "UNCONSTRAINED_6of6",
+      "active_pages_cap": 6,
+      "val_ce": 2.8244,
+      "val_ppl": 16.85,
+      "chunk32_top1_page_capture_pct": 26.03,
+      "chunk32_top2_pages_capture_pct": 46.59,
+      "mean_pages_touched_per_chunk32": 6.0,
+      "mean_page_faults_per_seq_all_layers": 144.0,
+      "mean_l1_misses_per_seq_all_layers": 7171.7,
+      "mean_unique_experts_used_per_layer": 60.0
+    },
+    "hard_2page_spine_healed": {
+      "tag": "HARD_2PAGE_SPINE_HEALED",
+      "active_pages_cap": 2,
+      "val_ce": 3.3005,
+      "val_ppl": 27.13,
+      "chunk32_top1_page_capture_pct": 58.9,
+      "chunk32_top2_pages_capture_pct": 100.0,
+      "mean_pages_touched_per_chunk32": 2.0,
+      "mean_page_faults_per_seq_all_layers": 95.9,
+      "mean_l1_misses_per_seq_all_layers": 2413.4,
+      "mean_unique_experts_used_per_layer": 51.2
+    },
+    "hard_1page_spine_healed": {
+      "tag": "HARD_1PAGE_SPINE_HEALED",
+      "active_pages_cap": 1,
+      "val_ce": 3.6622,
+      "val_ppl": 38.95,
+      "chunk32_top1_page_capture_pct": 100.0,
+      "chunk32_top2_pages_capture_pct": 100.0,
+      "mean_pages_touched_per_chunk32": 1.0,
+      "mean_page_faults_per_seq_all_layers": 35.3,
+      "mean_l1_misses_per_seq_all_layers": 345.8,
+      "mean_unique_experts_used_per_layer": 25.8
+    }
+  }
+}
