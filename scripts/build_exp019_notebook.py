@@ -271,6 +271,12 @@ class CausalSelfAttention(nn.Module):
 
         cos = self.cos_cached[:, :, :seq_len, :].to(dtype=q.dtype, device=q.device)
         sin = self.sin_cached[:, :, :seq_len, :].to(dtype=q.dtype, device=q.device)
+        if cos.shape[2] < seq_len:
+            inv_freq = 1.0 / (10000.0 ** (torch.arange(0, self.head_dim, 2, device=q.device).float() / self.head_dim))
+            t = torch.arange(seq_len, device=q.device).float()
+            freqs = torch.outer(t, inv_freq)
+            cos = torch.cos(freqs)[None, None, :, :].to(dtype=q.dtype)
+            sin = torch.sin(freqs)[None, None, :, :].to(dtype=q.dtype)
         q = _apply_rope(q, cos, sin)
         k = _apply_rope(k, cos, sin)
 
@@ -655,7 +661,7 @@ def train_model_from_scratch(arch_kind: str, label: str) -> tuple[BenchmarkLM, d
         num_frags=NUM_FRAGS,
         top_k=TOP_K_INNER,
         chunk_size=CHUNK_SIZE,
-        max_seq_len=SEQ_LEN,
+        max_seq_len=SEQ_LEN + 1,
     ).to(device)
 
     tot_p, act_p = model.count_params()
@@ -1081,8 +1087,11 @@ def main() -> None:
             b0_c1 = torch.unique(ffn._last_selected_experts[0, 8:16, :]).numel()
             assert b0_c1 <= 4, f"RACHIS chunk leaked outside 4-expert fragment! Got {b0_c1}"
 
-        # 2C. AUTOREGRESSIVE .generate() CROSS-CHUNK BOUNDARY TEST
+        # 2C. AUTOREGRESSIVE .generate() CROSS-CHUNK BOUNDARY TEST + SEQ_LEN+1 RoPE TEST
         m.eval()
+        xb_over = torch.randint(0, 256, (1, 65))
+        with torch.no_grad():
+            assert m(xb_over).shape == (1, 65, 256)
         prompt_ids = torch.randint(0, 256, (1, 10))
         gen = m.generate(prompt_ids, max_new_tokens=18)
         assert gen.shape == (1, 28), f"{kind} bad generate shape: {gen.shape}"
