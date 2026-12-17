@@ -1,6 +1,8 @@
 # Model caches & binary weights
 .hf_cache/
 skill_store/
+shreds/
+shreds_ollama/
 *.safetensors
 *.pt
 *.pth

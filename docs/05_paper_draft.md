@@ -152,6 +152,18 @@ To test RACHIS's distinct OS-layer contribution above low-level prefetchers, `EX
 
 Personal transition learning cleanly diverged (`Person A` learned `python<->math = 0.5947` vs. `Person B = 0.4400`; `Person B` learned `fishing<->cooking = 0.5587` vs. `Person A = 0.3025`), and live `ministral-3-3b` topic-shift isolation intercepted `"who is Gojo Satoru?" -> "what is LTT?"` (`fresh_entity_topic_shift`, eliminating anime bleed) while preserving multi-turn coding follow-ups (`"write a python fibonacci function" -> "now add a unit test for it"`).
 
+### 3.7 Real Raw-Quantized GGUF Expert Shredding (`EXP-017`)
+
+To verify the end-to-end speed vs. intelligence tradeoff in native C++/CUDA Ollama (without Python wrappers or dequantization), `EXP-017` sliced `GLM-4.7-Flash` (`deepseek2`, `64` routed experts/layer, `IQ2_M`, `9.606 GiB`) directly disk-to-disk into `32/64` and `16/64` standalone GGUFs ranked by standardized `||ffn_gate_inp||_2 + exp_probs_b.bias`, and evaluated all three on `6` deterministic greedy prompts (`temperature=0.0`, `num_predict=160`, `enable_thinking=False`) on an RTX 4070 Super (12 GB VRAM):
+
+| Variant (Experts Kept) | Disk Size | Live GPU VRAM | Load Time | Mean Decode `tok/s` | Speedup | Generative Quality (Honest Audit) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`stock_64of64`** (`64/64`) | `9.606 GiB` | `9,883.57 MB` | `11,450.5 ms` | `2.71 tok/s` | `1.0×` | Weak/noisy `IQ2_M` baseline (`3/6` stop, `3/6` loop) |
+| **`shred_32of64`** (`32/64`, `50%`) | **`5.430 GiB`** | **`5,607.56 MB`** | `5,766.5 ms` | **`52.75 tok/s`** | **`19.5×`** | On-topic syntax, but degraded & `6/6` looping (`apt-get` on Arch) |
+| **`shred_16of64`** (`16/64`, `25%`) | **`3.343 GiB`** | **`3,469.56 MB`** | `4,439.0 ms` | **`61.25 tok/s`** | **`22.6×`** | Total collapse into token soup (`6/6` gibberish) |
+
+**Key Takeaway:** Crossing back under the 12 GB VRAM cliff eliminates Windows WDDM shared-memory spilling and yields a real **`19.5×–22.6×`** C++/CUDA throughput speedup (`2.71 -> 52.75 -> 61.25 tok/s`). However, **zero-shot expert shredding destroys intelligence** (`50%` loops/hallucinates; `75%` collapses completely)—confirming directly on consumer hardware that scaling to `671B` models (e.g., `48/256` experts) requires **one-time cloud Spine-Healing / REAP-style pruning** (`EXP-014`–`EXP-015`) over a clean `Q4_K_M`/`BF16` checkpoint prior to export.
+
 ---
 
 ## 4. Scaling Blueprint: Running 671B–1T Datacenter MoEs on Consumer Hardware

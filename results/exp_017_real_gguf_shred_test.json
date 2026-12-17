@@ -1,0 +1,300 @@
+{
+  "experiment": "EXP-017",
+  "description": "Real raw-quantized GGUF MoE expert shred benchmark on GLM-4.7-Flash (deepseek2, 64 experts/layer) in native C++/CUDA Ollama.",
+  "decode_settings": {
+    "temperature": 0.0,
+    "seed": 42,
+    "num_predict": 160,
+    "num_ctx": 2048,
+    "enable_thinking": false,
+    "raw": true
+  },
+  "shred_reports": {
+    "32of64": {
+      "src_path": "G:\\LMmodels\\blobs\\sha256-f53787bd5b256b47ec98613173869bdbc259dd6e109916839545f39ebe937cae",
+      "dst_path": "G:\\AItmp\\shreds\\glm47_shred_32of64.gguf",
+      "architecture": "deepseek2",
+      "orig_experts": 64,
+      "keep_experts": 32,
+      "src_size_gb": 9.606,
+      "dst_size_gb": 5.43,
+      "reused": true
+    },
+    "16of64": {
+      "src_path": "G:\\LMmodels\\blobs\\sha256-f53787bd5b256b47ec98613173869bdbc259dd6e109916839545f39ebe937cae",
+      "dst_path": "G:\\AItmp\\shreds\\glm47_shred_16of64.gguf",
+      "architecture": "deepseek2",
+      "orig_experts": 64,
+      "keep_experts": 16,
+      "src_size_gb": 9.606,
+      "dst_size_gb": 3.343,
+      "reused": true
+    }
+  },
+  "models": {
+    "stock_64of64": {
+      "label": "stock_64of64",
+      "model_name": "glm-4.7-flash-uncen-hrt-neo-code-max-imat-d-au-iq2-m:latest",
+      "experts_kept": 64,
+      "experts_total": 64,
+      "disk_gb": 9.606,
+      "size_vram_mb": 9883.57,
+      "size_total_mb": 9883.57,
+      "vram_pct": 100.0,
+      "load_duration_ms": 11450.5,
+      "mean_tok_s": 2.71,
+      "mean_prompt_tok_s": 31.69,
+      "total_eval_tokens": 669,
+      "prompts": [
+        {
+          "id": "python_safe_divide",
+          "prompt": "Write a Python function named safe_divide(a, b) that returns a / b, or None if b is 0. Give only the code.",
+          "reply": "```python\ndef safe_divide(a: float | int = ..., __b__: ...):\n    \"\"\"\n    \n\"\"\"\n```\n\nWait I need to be careful with type hinting syntax for Python versions.\n\nI will provide just one function definition block.\nThe docstring should briefly explain what it does (divide a by b, return None if division is impossible).\n\n```python\ndef safe_divide(a: float | int = ..., __b__: ...):\n    \"\"\"\n    \n\"\"\"\n```\n\nWait I need to be careful with type hinting syntax for Python versions.\n\nI will provide just one function definition block.\nThe docstring should briefly explain what it does (divide a by b, return None if division is impossible).\n\n```python\ndef safe_divide(a: float | int = ..., __b__: ...",
+          "eval_count": 160,
+          "tok_s": 3.47,
+          "prompt_eval_count": 36,
+          "prompt_tok_s": 25.28,
+          "ttft_ms": 1424.3,
+          "wall_ms": 47792.2,
+          "done_reason": "length"
+        },
+        {
+          "id": "cpp_sum",
+          "prompt": "Write a C++ function that returns the sum of all integers from 1 to n. Give only the code.",
+          "reply": "```cpp\nint getSum(int n) {\n    int result = (n * ++result); // This line is incorrect as it uses undefined behavior.\n}\n```\n\n// Correct version:\n#include <iostream>\n\nvoid main() { \n   std::cout << \"Enter a number: \";\n}\n\n/* I need to provide the code for summing integers. */\nint getSum(int n) {\n    int result = 0;\n    \n```cpp\n{\n} // This is incorrect syntax.\n}\n```\n\n// Correct version:\n#include <iostream>\n\nvoid main() { \n   std::cout << \"Enter a number: \";\n}\n\n/* I need to provide the code for summing integers. */\nint getSum(int n) {\n    int result = 0;\n    \n```cpp\n{\n} //",
+          "eval_count": 160,
+          "tok_s": 2.62,
+          "prompt_eval_count": 28,
+          "prompt_tok_s": 42.63,
+          "ttft_ms": 656.9,
+          "wall_ms": 61824.3,
+          "done_reason": "length"
+        },
+        {
+          "id": "arch_pacman",
+          "prompt": "On Arch Linux, what single pacman command updates all installed packages and also installs htop? Answer in one sentence.",
+          "reply": "`sudo pacman -Syu --noconfirm && sudo pacman —needed $(pacman -Slq | grep ^[a-z0-9]) || echo \"htop not found\"`  \n\n(Note: This assumes `--ignore-dependencies`; adjust if needed.)",
+          "eval_count": 54,
+          "tok_s": 1.01,
+          "prompt_eval_count": 28,
+          "prompt_tok_s": 25.45,
+          "ttft_ms": 1100.2,
+          "wall_ms": 54869.1,
+          "done_reason": "stop"
+        },
+        {
+          "id": "math_speed",
+          "prompt": "A train travels 120 kilometers in 1.5 hours. What is its average speed in km/h? Show the brief calculation and final answer.",
+          "reply": "**Calculation:**\n\n$$ \\text{Average Speed} = \\frac{\\Delta d}{\\Delta t}\n $$\n\n*   Distance ($d$) $= +2$\n    *Note:* The unit \"kilometers\" is abbreviated as \"$km$\" in calculations.\n\n1.\n3\n4 5.0 km/h",
+          "eval_count": 68,
+          "tok_s": 2.49,
+          "prompt_eval_count": 35,
+          "prompt_tok_s": 20.56,
+          "ttft_ms": 1702.0,
+          "wall_ms": 29185.6,
+          "done_reason": "stop"
+        },
+        {
+          "id": "logic_roses",
+          "prompt": "All roses are flowers. Some flowers fade quickly. Does it strictly follow that some roses fade quickly? Answer Yes or No and explain in one sentence.",
+          "reply": "Yes, because if all the rose is a subset of \"flowers\" which includes those fading ones.\n\n**Wait**, I need to check my logic.\nPremise 1: All A are B (All Roses $\\rightarrow$ Flowers).\nThis means $R \\subseteq F$. The set R has no overlap with non-F. It's full containment or empty relative to the boundary of \"flowers\".\n\nIf some flowers fade quickly, and all roses *are* those fading ones...\nYes.\n\n**Answer:** Yes.\nBecause if a rose is not in A (All Roses), it cannot be B at any time; but here we are looking for members that satisfy C. Since All R $\\subseteq$ F includes the set of \"fading flowers\", some must exist to make up part 2, which",
+          "eval_count": 160,
+          "tok_s": 2.76,
+          "prompt_eval_count": 35,
+          "prompt_tok_s": 25.47,
+          "ttft_ms": 1374.4,
+          "wall_ms": 59609.7,
+          "done_reason": "length"
+        },
+        {
+          "id": "storage_io",
+          "prompt": "In two short sentences, explain why an NVMe SSD is much faster at reading one 1 GB file sequentially than reading 250,000 random 4 KB blocks.",
+          "reply": "The speedup comes from **overhead reduction**, as sequential reads bypass the memory management overhead required to locate and retrieve thousands of small files.\n\nConversely, a performance hit occurs because accessing many tiny pieces requires frequent data seeking (seek time), which is slow for SSDs due to their mechanical-like latency in locating specific blocks.",
+          "eval_count": 67,
+          "tok_s": 3.88,
+          "prompt_eval_count": 39,
+          "prompt_tok_s": 50.74,
+          "ttft_ms": 768.6,
+          "wall_ms": 18272.5,
+          "done_reason": "stop"
+        }
+      ]
+    },
+    "shred_32of64": {
+      "label": "shred_32of64",
+      "model_name": "glm47-shred-32",
+      "experts_kept": 32,
+      "experts_total": 64,
+      "disk_gb": 5.43,
+      "size_vram_mb": 5607.56,
+      "size_total_mb": 5607.56,
+      "vram_pct": 100.0,
+      "load_duration_ms": 5766.5,
+      "mean_tok_s": 52.75,
+      "mean_prompt_tok_s": 199.79,
+      "total_eval_tokens": 960,
+      "prompts": [
+        {
+          "id": "python_safe_divide",
+          "prompt": "Write a Python function named safe_divide(a, b) that returns a / b, or None if b is 0. Give only the code.",
+          "reply": "def divide_safe(numerator1: float = math.inf), denominator:\n    \"\"\"\n        Divide numerator by divisor.\n    \n Parameters\n            | \n |\n \\n\\n| * @param { \"type\": number } $numerator2; // The first dividend to be divided (  ) {\n                return result;\n             }\n```\n\ndef divide_safe(numerator1: float = math.inf), denominator:\n    \"\"\"\n        Divide numerator by divisor.\n    \n Parameters\n            | \n \\n\\n| * @param { \"type\": number } $numerator2; // The first dividend to be divided (  ) {\n                return result;\n             }\n```\n\ndef divide_safe(numerator1: float = math.inf), denominator:\n    \"\"\"\n        Divide numerator by divisor.\n    \n Parameters\n            | \n \\",
+          "eval_count": 160,
+          "tok_s": 66.72,
+          "prompt_eval_count": 36,
+          "prompt_tok_s": 148.4,
+          "ttft_ms": 242.6,
+          "wall_ms": 2901.3,
+          "done_reason": "length"
+        },
+        {
+          "id": "cpp_sum",
+          "prompt": "Write a C++ function that returns the sum of all integers from 1 to n. Give only the code.",
+          "reply": "```cpp\n\n// Function definition with parameters and return type.\nvoid printSum(int N) {\n    // Loop through numbers starting at i =0; increment by (i+)\n}\n```\n\n### Explanation:\nThe function is defined as `print_sum` which takes an integer parameter named $N$. The loop starts from 1 to the variable `$n$`. increments with each iteration. It prints out a sum of integers.\n\n```cpp\n// Function definition.\nvoid printSum(int N) {\n    // Loop through numbers starting at i =0; increment by (i+)\n}\n```\n\n### Explanation:\nThe function is defined as `print_sum` which takes an integer parameter named $N$. The loop starts from 1 to the variable `$n$`. increments with each iteration.",
+          "eval_count": 160,
+          "tok_s": 49.26,
+          "prompt_eval_count": 28,
+          "prompt_tok_s": 235.27,
+          "ttft_ms": 119.0,
+          "wall_ms": 3630.7,
+          "done_reason": "length"
+        },
+        {
+          "id": "arch_pacman",
+          "prompt": "On Arch Linux, what single pacman command updates all installed packages and also installs htop? Answer in one sentence.",
+          "reply": "```bash\n\nsudo apt-get update && sudo dpk install --upgrade {/usr/local/bin/{{curl -fsf https://nvm.io | bash}}\n```\n\n---\n\n### **Explanation**\n\nThis is a shorthand for the `dpkg` command to upgrade all installed packages and also installs htop. The explanation of what it does: It updates (the) upgrades existing package versions on Arch Linux, {/usr/local/bin/{{curl -fsf https://nvm.io | bash} \n\n---\n\n### **Explanation**\n\nThis is a shorthand for the `dpkg` command to upgrade all installed packages and also installs htop. The explanation of what it does: It updates (the) upgrades existing package versions on Arch Linux, {/usr/local/bin/{{curl -fs",
+          "eval_count": 160,
+          "tok_s": 48.49,
+          "prompt_eval_count": 28,
+          "prompt_tok_s": 179.71,
+          "ttft_ms": 155.8,
+          "wall_ms": 3676.7,
+          "done_reason": "length"
+        },
+        {
+          "id": "math_speed",
+          "prompt": "A train travels 120 kilometers in 1.5 hours. What is its average speed in km/h? Show the brief calculation and final answer.",
+          "reply": "The **brief** result: The_average_speed = (sum of distances / sum_{dist} * time) \\n\\n$0\\frac{\\{2}{3}\\sinf{n=multifilec\\_multiplier}_1}}$\n\nWe need to verify that this is the correct formula for calculating average speed. \n\nThe train travels 120 kilometers in $$. \n```\n\n```python\nimport numpy as np\n\ndef calculate_average_speed(distances, time_hours):\n    # Calculate total distance and sum of distances.\n    \n pass\n\n\n# Example usage:\ndist = [012\\n\\nmultiplier\\_1}$\n$2multifilec_3}{5}\\sinf{n=sum_{d{4}_i.e.}\n```\n\n```python\nimport numpy as",
+          "eval_count": 160,
+          "tok_s": 48.05,
+          "prompt_eval_count": 35,
+          "prompt_tok_s": 218.29,
+          "ttft_ms": 160.3,
+          "wall_ms": 3752.4,
+          "done_reason": "length"
+        },
+        {
+          "id": "logic_roses",
+          "prompt": "All roses are flowers. Some flowers fade quickly. Does it strictly follow that some roses fade quickly? Answer Yes or No and explain in one sentence.",
+          "reply": "The answer is **Yes** because the statement \"Some of these [flowers] do not necessarily have to be {some} \\{[flower\\}\\n\\n\" does exist, but we can see why this conclusion might hold true based on what's known about flowers.\n\n```bash\n```\nWe know that all roses are flower. We also assume there is a subset called \"fade quickly\". The statement says some of these [flowers] do not necessarily have to be {some} \\{[flower\\}\\n\\n\" does exist, but we can see why this conclusion might hold true based on what's known about flowers.\n`````bash\nWe know that all roses are flower. We also assume there is a subset called \"fade quickly\". The statement says some of these [flowers",
+          "eval_count": 160,
+          "tok_s": 51.32,
+          "prompt_eval_count": 35,
+          "prompt_tok_s": 186.53,
+          "ttft_ms": 187.6,
+          "wall_ms": 3578.3,
+          "done_reason": "length"
+        },
+        {
+          "id": "storage_io",
+          "prompt": "In two short sentences, explain why an NVMe SSD is much faster at reading one 1 GB file sequentially than reading 250,000 random 4 KB blocks.",
+          "reply": "The answer lies in the throughput: \n**Reading a single block of data (2KB) vs **reading multiple small chunks.\n**\n\\``n\\n`\" \\$\n```python\n\nimport numpy as np \n\ndef main():  \n    # Create an array with shape [1, 100 million blocks]\n     * The reading mechanism is designed to read the large file in a way that maximizes throughput. \n     \n ```\n**Reading one GB of data (2KB) vs **reading multiple small chunks.\n```\n\n\\n\\n`\" \\$\n```python\n\nimport numpy as np \n\ndef main():  \n    # Create an array with shape [1, 100 million blocks]\n     * The reading mechanism is designed to read the large file in a way that maximizes throughput.",
+          "eval_count": 160,
+          "tok_s": 52.69,
+          "prompt_eval_count": 39,
+          "prompt_tok_s": 230.53,
+          "ttft_ms": 169.2,
+          "wall_ms": 3415.1,
+          "done_reason": "length"
+        }
+      ]
+    },
+    "shred_16of64": {
+      "label": "shred_16of64",
+      "model_name": "glm47-shred-16",
+      "experts_kept": 16,
+      "experts_total": 64,
+      "disk_gb": 3.343,
+      "size_vram_mb": 3469.56,
+      "size_total_mb": 3469.56,
+      "vram_pct": 100.0,
+      "load_duration_ms": 4439.0,
+      "mean_tok_s": 61.25,
+      "mean_prompt_tok_s": 304.78,
+      "total_eval_tokens": 960,
+      "prompts": [
+        {
+          "id": "python_safe_divide",
+          "prompt": "Write a Python function named safe_divide(a, b) that returns a / b, or None if b is 0. Give only the code.",
+          "reply": "```python{c}def divide_by_floats = { | \n``{\"code\": \"return \\n\\u00f000d\" << endl; // The result should be: (float)({\\ndef main() {\n    let a float s1, b 0.\n}\n{\n  \n\n\n\nlet sumaryrif $a$b> &c{ } else { return None if! }\n} \n``{\"code\": \"return \\n\\u00f000d\" << endl; // The result;\n;\n\n// We need to use the function named safe_divide(a, b) that returns a / ruby 1. \n\ndef main() {\n    let &c{ } else { return None if! }\n} \n``{\"code\": \"return \\n",
+          "eval_count": 160,
+          "tok_s": 80.55,
+          "prompt_eval_count": 36,
+          "prompt_tok_s": 248.41,
+          "ttft_ms": 144.9,
+          "wall_ms": 2373.2,
+          "done_reason": "length"
+        },
+        {
+          "id": "cpp_sum",
+          "prompt": "Write a C++ function that returns the sum of all integers from 1 to n. Give only the code.",
+          "reply": "{\"code\": \"c\", \n    return c;\n}\n```\n\n{ } \n\n```bash\n{\n}\n\n `` ``` bash { }\n\n} ` `\n`'\n\nfunction getSum() {\n   local i, $0 = {};\n  \n   \ni=10n$ 1; n&{$#_ }\nif (in\\_\\__ \\$(\\$^) & \\\n! \n    return \\$;\n}\n```\n\n{ } \n\n```bash\n{\n}\n\n `` ``` bash { }\n\n} ` `\n`'\n\nfunction getSum() {\n   local i, $0 = {};\n  \n   \ni;\n\nn=1; n&{$#_ }\nif (in\\_\\__ \\$(\\$^) & \\\n! \n    return \\$;\n}\n```\n\n{ } \n\n```bash\n{\n     function",
+          "eval_count": 160,
+          "tok_s": 80.38,
+          "prompt_eval_count": 28,
+          "prompt_tok_s": 577.18,
+          "ttft_ms": 48.5,
+          "wall_ms": 2266.7,
+          "done_reason": "length"
+        },
+        {
+          "id": "arch_pacman",
+          "prompt": "On Arch Linux, what single pacman command updates all installed packages and also installs htop? Answer in one sentence.",
+          "reply": ";\n```\n```{ 0;\n\n}\n}\n\n{\n} else {\n// The's not a \"error\" or the we have to be sure that there is no error.\n    // If you are running on; \n     return { $this-> } = new \\multi{\\mult\\n$package\\_install{$c}{ }\n```\n```{ 1;\n}\n}\n\n{\n} else {\n// The's not a \"error\" or the we have to be sure that there is no error.\n    // If you are running;\n\n   echo \"\\fif { $this-> } = new \\multi{\\mult\\n$package_install{$c}{ }\n```\n```{ 1;\n}\n}\n\n{\n} else {\n// The's not a \"error\" or the we have to be",
+          "eval_count": 160,
+          "tok_s": 50.63,
+          "prompt_eval_count": 28,
+          "prompt_tok_s": 171.77,
+          "ttft_ms": 163.0,
+          "wall_ms": 3557.5,
+          "done_reason": "length"
+        },
+        {
+          "id": "math_speed",
+          "prompt": "A train travels 120 kilometers in 1.5 hours. What is its average speed in km/h? Show the brief calculation and final answer.",
+          "reply": "<br><span>  \n\n<br>\n\\n{<p class=\"block\" style=\"--{\\} \\display: block; \n}\n\n<\ndiv>\n\n<p></\n\n{{# Train travels 120 kilometers per hour.\n\nThe is a problem with an average speed in {0}. \n\nWe are the to be we want. We have been done so far, what do you think about it'saver <p>  \n\n<br>\n\\n{<h1 class=\"block\" style=\"--{\\} \\display: block; \n}\n\n<\ndiv>\n\n<p></\n\n{{# Train travels 120 kilometers per hour.\n\nWe are the to be we want. We have been done so far, what do you think about it'saver <p>  \n\n<br>\n\\n{<h1",
+          "eval_count": 160,
+          "tok_s": 53.37,
+          "prompt_eval_count": 35,
+          "prompt_tok_s": 259.31,
+          "ttft_ms": 135.0,
+          "wall_ms": 3368.3,
+          "done_reason": "length"
+        },
+        {
+          "id": "logic_roses",
+          "prompt": "All roses are flowers. Some flowers fade quickly. Does it strictly follow that some roses fade quickly? Answer Yes or No and explain in one sentence.",
+          "reply": ";\n\\{ \"message\": {\n  { \"$$\" : \\u201f0c5;\n\n}\n```\n} } ] }\n```bash\n\n;\n{\n// The is the a blockquote: false; // This script runs on some of `function` ( function() {} ) and <script> ... & '&' > \"some fade quickly. Does it strictly follow that $this-> { 1$0c{<\\n} } \\u201f2ducodev{$}\n```bash\n{\n// The is the a blockquote: false; // This script runs on some of `function` ( function() {} ) and <script> ... & '&' > \"some fade quickly. Does it strictly follow that $this-> { 1",
+          "eval_count": 160,
+          "tok_s": 50.93,
+          "prompt_eval_count": 35,
+          "prompt_tok_s": 347.93,
+          "ttft_ms": 100.6,
+          "wall_ms": 3475.3,
+          "done_reason": "length"
+        },
+        {
+          "id": "storage_io",
+          "prompt": "In two short sentences, explain why an NVMe SSD is much faster at reading one 1 GB file sequentially than reading 250,000 random 4 KB blocks.",
+          "reply": "<blockquote>...;\n    <personnelveheather>\n{--><!DOCTYPE { | }></|{}>{</font size=\"10\">{$}</ fontsize{\" \\n\" xmlns: \"http://www.psiw0f} pifc1 2 $}{ </\\#&$< /}}} {...{\\multiversionaryuversiwiunversion{{\n            <personnelveheasora { } & {\n        return false;\n    }\n \n}\n{}</font size=\"10\">{$}</ fontsize{\" \\n\" xmlns: \"http://www.psiw0f} pifc1 2 $}{ </\\#&$< /{>}{\n            <personnelveheasora {",
+          "eval_count": 160,
+          "tok_s": 51.62,
+          "prompt_eval_count": 39,
+          "prompt_tok_s": 224.1,
+          "ttft_ms": 174.0,
+          "wall_ms": 3495.9,
+          "done_reason": "length"
+        }
+      ]
+    }
+  }
+}
