@@ -54,6 +54,7 @@ This repository is structured so every design note maps directly to a section of
 | **Phase 5: Topic-Graph Waiter, Isolation & Elastic VRAM** | Weighted `SemanticTopicGraph`, multi-turn history-shift isolation, personal learned edges & Elastic VRAM scaling (`4–24 GB`, `EXP-016`) | **Complete (`EXP-016` Verified)** |
 | **Phase 6: Real Raw-Quantized GGUF Shredder** | Streaming disk-to-disk `deepseek2` GGUF expert slicer (`gguf_shredder.py`) tested live in C++/CUDA Ollama (`64/64` vs `32/64` vs `16/64`, `EXP-017`) | **Complete (`EXP-017` Verified — `19.5×–22.6×` speed, confirms healing required)** |
 | **Phase 7: Adaptive-`K` World Benchmarks** | Rolling 32-token `AdaptiveKPagedRouterGate` + balanced Elastic-`K` healing (`100%` experts kept) tested on `MMLU-Pro`, `GPQA`, `ARC`, `HumanEval`, `MATH-500`, `IFEval` (`EXP-018`) | **Complete (`EXP-018` Verified — `100%` stock ARC, reveals MC-vs-Generative collapse)** |
+| **Phase 8: From-Scratch Causal Fragment-Native Pretraining** | `Dense-53M` vs `Token-MoE-141M` vs `RACHIS-Fragment-MoE-141M` trained from Step 0 on `40.96M` real tokens (`TinyStories` + `Python` + `Math`, `EXP-019`) | **Complete (`EXP-019` Verified — `63.33%` Python AST vs `56.67%` Dense / `66.67%` Token-MoE, `25.8×` fewer SSD faults)** |
 
 ---
 

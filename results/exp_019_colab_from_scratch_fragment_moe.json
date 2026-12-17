@@ -1,0 +1,413 @@
+{
+  "experiment": "EXP-019",
+  "title": "From-Scratch Causal Fragment-Native MoE vs Token-MoE vs Dense on Real English + Python + Math",
+  "gpu_name": "NVIDIA A100-SXM4-40GB",
+  "vram_gb": 42.41,
+  "config": {
+    "n_layers": 8,
+    "d_model": 512,
+    "n_heads": 8,
+    "d_ff_exp": 512,
+    "dense_d_ff": 1536,
+    "num_experts": 16,
+    "num_frags": 4,
+    "top_k_inner": 2,
+    "seq_len": 256,
+    "chunk_size": 32,
+    "train_steps": 5000,
+    "batch_size": 32,
+    "tokens_per_model": 40960000,
+    "bias_update_gamma": 0.002
+  },
+  "results": {
+    "dense": {
+      "train": {
+        "label": "Dense-53M",
+        "arch_kind": "dense",
+        "total_params": 53003264,
+        "active_params": 53003264,
+        "train_time_s": 356.6,
+        "history": [
+          {
+            "step": 1,
+            "train_ce": 10.9354,
+            "val_ppl": 54058.22,
+            "elapsed_s": 1.9
+          },
+          {
+            "step": 500,
+            "train_ce": 3.1257,
+            "val_ppl": 26.12,
+            "elapsed_s": 37.6
+          },
+          {
+            "step": 1000,
+            "train_ce": 2.4855,
+            "val_ppl": 15.09,
+            "elapsed_s": 73.1
+          },
+          {
+            "step": 1500,
+            "train_ce": 2.1175,
+            "val_ppl": 11.81,
+            "elapsed_s": 108.7
+          },
+          {
+            "step": 2000,
+            "train_ce": 1.9379,
+            "val_ppl": 10.17,
+            "elapsed_s": 144.1
+          },
+          {
+            "step": 2500,
+            "train_ce": 1.826,
+            "val_ppl": 9.23,
+            "elapsed_s": 179.5
+          },
+          {
+            "step": 3000,
+            "train_ce": 1.7198,
+            "val_ppl": 8.61,
+            "elapsed_s": 214.9
+          },
+          {
+            "step": 3500,
+            "train_ce": 1.6377,
+            "val_ppl": 8.28,
+            "elapsed_s": 250.3
+          },
+          {
+            "step": 4000,
+            "train_ce": 1.535,
+            "val_ppl": 8.09,
+            "elapsed_s": 285.7
+          },
+          {
+            "step": 4500,
+            "train_ce": 1.4779,
+            "val_ppl": 7.95,
+            "elapsed_s": 321.2
+          },
+          {
+            "step": 5000,
+            "train_ce": 1.4565,
+            "val_ppl": 7.93,
+            "elapsed_s": 356.6
+          }
+        ]
+      },
+      "perplexity": {
+        "english": 6.15,
+        "python": 5.17,
+        "math": 16.02,
+        "topic_pivot": 9.92,
+        "mean_overall": 9.31
+      },
+      "python_ast_valid_pct": 56.67,
+      "math_gsm8k_acc_pct": 0.0,
+      "io_simulation_25pct_vram": {},
+      "fragment_specialization": {},
+      "samples": {
+        "english": "He asked his mom, \"Can I paint the house?\" His mom said, \"Yes, but be careful. It's very important to learn.\"\n\nThe robot worked hard and worked hard. He worked hard and worked hard. He worked hard and worked hard. He was very proud of himse",
+        "python": [
+          {
+            "prompt": "# Task: Construct a Python script to classify some data according to the given conditions. (data = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z']\nconditions = [['A','B','C'],[ 'D','E','F'],[ 'G', 'H', 'I'],[ 'J'] ])",
+            "completion": "# Create a data structure\ndata = ['A','B','C','D','D','D','D','E']\n\n# Create a data structure\ndata = {'A': ['B','B','C','D','D','D','E','D','E','F'],\n                        'L' : 'L'}\n\n# Create a data structure\ndata = {'A': ['B",
+            "ast_valid": false
+          },
+          {
+            "prompt": "# Task: Write a Python program to parse a string of JSON data and display each entry on the command line. ({\"name\": \"John\", \"age\": 30, \"city\": \"New York\"})",
+            "completion": "import json\n\ndata = json.loads(json_data)\n\n# parse the JSON data\ndata = json.loads(data)\n\n# print the data\nprint(data)",
+            "ast_valid": true
+          }
+        ],
+        "math": [
+          {
+            "prompt": "Problem: Janet\u2019s ducks lay 16 eggs per day. She eats three for breakfast every morning and bakes muffins for her friends every day with four. She sells the remainder at the farmers' market daily for $2 per fresh duck egg. How much in dollars does she make every day at the farmers' market?\nSolution:",
+            "completion": "Janet eats 3 eggs per day, so in a week, she eats 3 eggs.\nShe eats 3 eggs per day, so in a week, she eats 3 eggs.\nShe eats 3 eggs per day, so in a week, she eats 3 eggs.\nShe eats 3 eggs per day, so in a week, she eats 3 eggs.\nIn a week, she eats 3 eggs per day",
+            "pred": "21",
+            "gold": "18",
+            "correct": false
+          },
+          {
+            "prompt": "Problem: A robe takes 2 bolts of blue fiber and half that much white fiber.  How many bolts in total does it take?\nSolution:",
+            "completion": "The total number ofprints in the cupboard is 2+2=4.\nThe total number ofprints in the cupboard is 2+4=7.\n#### 7",
+            "pred": "7",
+            "gold": "3",
+            "correct": false
+          }
+        ]
+      }
+    },
+    "token_moe": {
+      "train": {
+        "label": "Token-MoE-141M",
+        "arch_kind": "token_moe",
+        "total_params": 141149184,
+        "active_params": 53068800,
+        "train_time_s": 1134.4,
+        "history": [
+          {
+            "step": 1,
+            "train_ce": 10.8493,
+            "val_ppl": 51459.82,
+            "elapsed_s": 1.0
+          },
+          {
+            "step": 500,
+            "train_ce": 3.0966,
+            "val_ppl": 25.09,
+            "elapsed_s": 114.5
+          },
+          {
+            "step": 1000,
+            "train_ce": 2.4289,
+            "val_ppl": 14.54,
+            "elapsed_s": 227.5
+          },
+          {
+            "step": 1500,
+            "train_ce": 2.0664,
+            "val_ppl": 11.44,
+            "elapsed_s": 340.5
+          },
+          {
+            "step": 2000,
+            "train_ce": 1.8823,
+            "val_ppl": 9.89,
+            "elapsed_s": 453.8
+          },
+          {
+            "step": 2500,
+            "train_ce": 1.7592,
+            "val_ppl": 8.96,
+            "elapsed_s": 567.4
+          },
+          {
+            "step": 3000,
+            "train_ce": 1.6392,
+            "val_ppl": 8.42,
+            "elapsed_s": 681.0
+          },
+          {
+            "step": 3500,
+            "train_ce": 1.5392,
+            "val_ppl": 8.1,
+            "elapsed_s": 794.5
+          },
+          {
+            "step": 4000,
+            "train_ce": 1.4236,
+            "val_ppl": 7.94,
+            "elapsed_s": 907.5
+          },
+          {
+            "step": 4500,
+            "train_ce": 1.3541,
+            "val_ppl": 7.88,
+            "elapsed_s": 1020.7
+          },
+          {
+            "step": 5000,
+            "train_ce": 1.3192,
+            "val_ppl": 7.89,
+            "elapsed_s": 1134.4
+          }
+        ]
+      },
+      "perplexity": {
+        "english": 5.87,
+        "python": 5.08,
+        "math": 16.69,
+        "topic_pivot": 9.91,
+        "mean_overall": 9.39
+      },
+      "python_ast_valid_pct": 66.67,
+      "math_gsm8k_acc_pct": 3.33,
+      "io_simulation_25pct_vram": {
+        "mean_unique_experts_per_chunk32": 12.17,
+        "mean_l1_misses_per_256tok_8layers": 872.89,
+        "mean_ssd_page_faults_per_256tok_8layers": 872.89,
+        "projected_100gb_nvme_tok_s": 1.31
+      },
+      "fragment_specialization": {},
+      "samples": {
+        "english": "So, he went to the store to buy some paint. He found a big, red paint and some paint. He was so happy!\n\nHe went to the store and bought a big, red paint. He was so excited! He started painting the house. He painted a big, red sun. He painte",
+        "python": [
+          {
+            "prompt": "# Task: Construct a Python script to classify some data according to the given conditions. (data = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z']\nconditions = [['A','B','C'],[ 'D','E','F'],[ 'G', 'H', 'I'],[ 'J'] ])",
+            "completion": "for data in data:\n    print(data['text'])",
+            "ast_valid": false
+          },
+          {
+            "prompt": "# Task: Write a Python program to parse a string of JSON data and display each entry on the command line. ({\"name\": \"John\", \"age\": 30, \"city\": \"New York\"})",
+            "completion": "import json\n\ndef parse_json(json_string):\n    # get the value of the dictionary\n    value = json.loads(json_string)\n    # print the value of the dictionary\n    print(value)\n\njson_string = json.loads(json_string)\n\n# print the list of unique characters\nprint(jso",
+            "ast_valid": true
+          }
+        ],
+        "math": [
+          {
+            "prompt": "Problem: Janet\u2019s ducks lay 16 eggs per day. She eats three for breakfast every morning and bakes muffins for her friends every day with four. She sells the remainder at the farmers' market daily for $2 per fresh duck egg. How much in dollars does she make every day at the farmers' market?\nSolution:",
+            "completion": "Janet has 16 eggs per day, so in a week, she has 16 * 4 = 64 eggs.\nShe bakes muffins for $2 per muffin, so she makes 64 * $2 = $160 in total.\nShe bakes 3 for herself, so she makes 3 * 64 = 192 in total.\nShe bakes 3 for herself, so she makes 3 * 192 = 648 muffi",
+            "pred": "648",
+            "gold": "18",
+            "correct": false
+          },
+          {
+            "prompt": "Problem: A robe takes 2 bolts of blue fiber and half that much white fiber.  How many bolts in total does it take?\nSolution:",
+            "completion": "The redjack takes 2*2=4 bluejack\nSo it takes 4*2=8 bluejack\nSo it takes 8*2=16 bluejack\nSo it takes 16*2=32 bluejack\nSo it takes 32+32=64anya\n#### 64",
+            "pred": "64",
+            "gold": "3",
+            "correct": false
+          }
+        ]
+      }
+    },
+    "rachis_fragment": {
+      "train": {
+        "label": "RACHIS-Fragment-MoE-141M",
+        "arch_kind": "rachis_fragment",
+        "total_params": 141165568,
+        "active_params": 53085184,
+        "train_time_s": 1222.8,
+        "history": [
+          {
+            "step": 1,
+            "train_ce": 10.8499,
+            "val_ppl": 50359.01,
+            "elapsed_s": 0.6
+          },
+          {
+            "step": 500,
+            "train_ce": 3.1622,
+            "val_ppl": 26.77,
+            "elapsed_s": 123.4
+          },
+          {
+            "step": 1000,
+            "train_ce": 2.5042,
+            "val_ppl": 15.45,
+            "elapsed_s": 246.2
+          },
+          {
+            "step": 1500,
+            "train_ce": 2.1306,
+            "val_ppl": 12.0,
+            "elapsed_s": 368.4
+          },
+          {
+            "step": 2000,
+            "train_ce": 1.9411,
+            "val_ppl": 10.41,
+            "elapsed_s": 490.7
+          },
+          {
+            "step": 2500,
+            "train_ce": 1.8241,
+            "val_ppl": 9.5,
+            "elapsed_s": 612.8
+          },
+          {
+            "step": 3000,
+            "train_ce": 1.7103,
+            "val_ppl": 8.88,
+            "elapsed_s": 734.9
+          },
+          {
+            "step": 3500,
+            "train_ce": 1.6171,
+            "val_ppl": 8.53,
+            "elapsed_s": 857.0
+          },
+          {
+            "step": 4000,
+            "train_ce": 1.5059,
+            "val_ppl": 8.37,
+            "elapsed_s": 979.0
+          },
+          {
+            "step": 4500,
+            "train_ce": 1.4407,
+            "val_ppl": 8.28,
+            "elapsed_s": 1101.0
+          },
+          {
+            "step": 5000,
+            "train_ce": 1.4084,
+            "val_ppl": 8.27,
+            "elapsed_s": 1222.8
+          }
+        ]
+      },
+      "perplexity": {
+        "english": 6.41,
+        "python": 5.36,
+        "math": 16.78,
+        "topic_pivot": 10.52,
+        "mean_overall": 9.77
+      },
+      "python_ast_valid_pct": 63.33,
+      "math_gsm8k_acc_pct": 0.0,
+      "io_simulation_25pct_vram": {
+        "mean_unique_experts_per_chunk32": 3.77,
+        "mean_l1_misses_per_256tok_8layers": 135.42,
+        "mean_ssd_page_faults_per_256tok_8layers": 33.85,
+        "projected_100gb_nvme_tok_s": 7.61
+      },
+      "fragment_specialization": {
+        "domain_to_fragment_pct": {
+          "english": [
+            25.7,
+            19.9,
+            33.4,
+            21.0
+          ],
+          "python": [
+            29.9,
+            14.6,
+            30.3,
+            25.2
+          ],
+          "math": [
+            19.8,
+            36.8,
+            18.9,
+            24.5
+          ]
+        },
+        "mean_top_fragment_purity_pct": 33.5
+      },
+      "samples": {
+        "english": "He was very proud of himself. One day, he decided to go on an adventure. He wanted to find a big, red paint. He hopped over to the paint and started to paint. He painted the paint with the paint and the paint. He painted the paint with the ",
+        "python": [
+          {
+            "prompt": "# Task: Construct a Python script to classify some data according to the given conditions. (data = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z']\nconditions = [['A','B','C'],[ 'D','E','F'],[ 'G', 'H', 'I'],[ 'J'] ])",
+            "completion": "# Create a function to classify the data\ndef classify_data(data):\n    data = []\n    for data in data:\n        data.append(data[data.index(data.index(data.index(data.index(data.index)) + 1))\n        data.append(data[data.index(data.index(data.index[0], data.ind",
+            "ast_valid": false
+          },
+          {
+            "prompt": "# Task: Write a Python program to parse a string of JSON data and display each entry on the command line. ({\"name\": \"John\", \"age\": 30, \"city\": \"New York\"})",
+            "completion": "import json\n\ndata = '{\"name\": \"John\", \"age\": 30, \"city\": \"New York\"}'\n\ndata = json.loads(data)\n\nprint(data)",
+            "ast_valid": true
+          }
+        ],
+        "math": [
+          {
+            "prompt": "Problem: Janet\u2019s ducks lay 16 eggs per day. She eats three for breakfast every morning and bakes muffins for her friends every day with four. She sells the remainder at the farmers' market daily for $2 per fresh duck egg. How much in dollars does she make every day at the farmers' market?\nSolution:",
+            "completion": "Janet eats 3 * 16 = 48 eggs per day.\nShe eats 3 * 12 = 36 eggs per day.\nShe sells 36 - 36 = 12 eggs per day at the farmer' market daily.\nShe sells each day for 4 * 12 = 48 eggs per day.\nShe sells each day for 4 * 12 = 48 eggs per day.\nShe sells each day for $2",
+            "pred": "48",
+            "gold": "18",
+            "correct": false
+          },
+          {
+            "prompt": "Problem: A robe takes 2 bolts of blue fiber and half that much white fiber.  How many bolts in total does it take?\nSolution:",
+            "completion": "The first 2 spokes are in the first one, so there are 2 x 3 = 6 Running in the second one.\nThe third one much blueanya is half the number of blueanya as the first one, so there are 6 x 2 = 12 blueanya in the second one.\nIn total, there are 6 + 6 + 12 = 36anya ",
+            "pred": "36",
+            "gold": "3",
+            "correct": false
+          }
+        ]
+      }
+    }
+  }
+}
