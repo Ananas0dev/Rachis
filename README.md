@@ -27,7 +27,18 @@ This repository is structured so every design note maps directly to a section of
 | **01 — Architecture Blueprint** | System topology, memory budgets, Crown (Waiter) logic, `<NEED_SKILL>` protocol, JIT & sleep-time consolidation | *Method / System Design* | [docs/01_architecture_blueprint.md](docs/01_architecture_blueprint.md) |
 | **02 — Prior Art & Novelty** | Verified literature review, comparison matrix, unification gaps, falsifiable hypotheses (H1–H4) | *Related Work & Research Questions* | [docs/02_prior_art_and_novelty.md](docs/02_prior_art_and_novelty.md) |
 | **03 — Risks & Mitigations** | Failure modes, interference/poisoning controls, verification tests, hard design invariants | *Threat Model, Limitations & Design Invariants* | [docs/03_risks_and_mitigations.md](docs/03_risks_and_mitigations.md) |
-| **04 — Experiment Roadmap** | Staged build plan (Stage 1–3), metrics suite, and copy-pasteable experiment lab notebook | *Experimental Setup & Evaluation* | [docs/04_experiment_roadmap.md](docs/04_experiment_roadmap.md) |
+| **04 — Experiment Roadmap** | Staged build plan (Stage 1–3), metrics suite, and copy-pasteable experiment lab notebook (`EXP-001`–`EXP-014`) | *Experimental Setup & Evaluation* | [docs/04_experiment_roadmap.md](docs/04_experiment_roadmap.md) |
+| **05 — Full Research Paper Draft** | Complete publication-ready paper with figures, 14-experiment synthesis & 671B–1T datacenter scaling blueprint | *Full Manuscript* | [docs/05_paper_draft.md](docs/05_paper_draft.md) |
+
+---
+
+## Headline Empirical Visuals (`EXP-001`–`EXP-014`)
+
+> Regenerate all figures anytime directly from `results/exp_*.json` via `python scripts/generate_paper_figures.py`.
+
+![14.3B Qwen1.5-MoE Self-Distilled Spine-Healing PPL Recovery and L1 Miss Reduction](docs/figures/fig2_real_14b_spine_healing.png)
+
+![Real 10.31 GB GLM-4.7-Flash DeepSeek2 Weight Split and Live Streaming](docs/figures/fig3_real_deepseek_gguf_streaming.png)
 
 ---
 

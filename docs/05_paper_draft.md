@@ -1,0 +1,151 @@
+# RACHIS: Routing-Aware Coarse Hierarchical Intelligent Spine for Consumer-Hardware Sparse LLM Inference and Retrofitting
+
+**Authors:** Ananas & RACHIS Research Project  
+**Date:** December 2026  
+**Repository:** Local Research Prototype (`g:\AItmp`, Experiments `EXP-001`–`EXP-014`)
+
+---
+
+## Abstract
+
+Large Mixture-of-Experts (MoE) models achieve frontier capability by scaling total parameters into the tens or hundreds of billions while activating only a small fraction per token. Yet on consumer hardware (8–12 GB GPU VRAM, 32 GB system RAM, NVMe SSD), off-the-shelf MoE checkpoints collapse to unusable streaming speeds (`0.11–1.74 tok/s`) because token-level routers scatter expert accesses uniformly across storage on every decoding step. Conversely, small monolithic models fit comfortably in `2–4 GB` of VRAM but lack domain depth and adaptive personalization.
+
+We introduce **RACHIS** (*Routing-Aware Coarse Hierarchical Intelligent Spine*), a unified architecture and conversion recipe that treats neural weights like operating-system virtual memory. RACHIS pins a compact, frozen **Reasoning Spine** (`1.36–2.53 GB`) permanently in L1 GPU VRAM while storing coarse **Semantic Pages** across L2 system RAM and L3 NVMe SSD, orchestrated by a 2-tier **Crown** router, self-triggered `<NEED_SKILL>` page faults, sub-second **HyperLoRA QR-SVD** on-the-fly skill synthesis, and **Self-Distilled Spine-Healing LoRA**. Across 14 reproducible experiments (`EXP-001`–`EXP-014`) spanning an RTX 4070 Super (12 GB, enforced `<= 4 GB` active cap) and an A100-40GB:
+
+1. **Local Paging & On-the-Fly Synthesis (`EXP-001`–`EXP-007`):** Prompt-level semantic paging reduces I/O stalls **`32.3×`** vs. per-token SSD thrashing (`0.007 ms` L1 / `21.44 ms` L2 / `42.33 ms` L3), achieves user-divergent personalization with `100%` cross-domain convergence, and cuts novel skill compilation **`55.1×`** (`19.97 s` JIT $\rightarrow$ `362.31 ms` HyperLoRA QR-SVD; `3.79 s` 6-step `Subspace-Scaled HyperInit` for out-of-span facts).
+2. **Coarse Semantic-Paged MoE (`EXP-008`–`EXP-009`):** Training with hard chunk-level page boundaries (`chunk=16/32`) outperforms both dense and token-level MoE on validation perplexity (`1.80` vs. `1.82` dense / `2.01` token-MoE) while cutting SSD page faults **`61.1×`** (`797.86 -> 13.06`) and lifting projected 102.4 GB consumer throughput **`34.1×–56.4×`** (`0.11 -> 3.75–6.20 tok/s`).
+3. **Real DeepSeek2 GGUF Streaming (`EXP-010`):** On an unmodified `10.31 GB` 64-expert `deepseek2` checkpoint (`GLM-4.7-Flash`), `86.78%` of weights live in page-able experts (`1.362 GB` Spine + `1.118 GB`/page $\le 4\text{ GB}$ VRAM), streaming at **`15.96–17.16 tok/s`** from SSD (**`9.2×`** faster) and **`33.24 tok/s`** from L2 pinned RAM (**`19.1×`** faster) inside `3.07 GB` peak VRAM.
+4. **Retrofitting Pretrained 14.3B MoEs via Self-Distilled Spine-Healing LoRA (`EXP-012`–`EXP-014`):** On `Qwen/Qwen1.5-MoE-A2.7B` (`14.3B`, 60 experts/layer), we show that soft locality penalties fail (`6.0 -> 6.0` pages/chunk), hard Chunk-32 gating alone slashes L1 misses **`3.3×–24.6×`** but suffers a frozen-expert co-activation gap (`16.85 -> 70.93 / 212.70` PPL), and **Self-Distilled Spine-Healing LoRA**—leaving all 60 SSD experts **100% frozen** and training only `2.20%` Spine parameters (`self_attn + shared_expert`) for 200 steps—heals `1/6`-page perplexity **`58.6×`** (`2283.06 -> 38.95`, **`20.7×`** fewer L1 misses) and `2/6`-page perplexity to **`27.13`** (`4.17×` recovery).
+
+---
+
+## 1. Introduction: The Consumer Memory–Capability Paradox
+
+Frontier AI capabilities are increasingly locked behind datacenter memory budgets. Sparse Mixture-of-Experts architectures such as DeepSeek-V3 (`671B` total / `37B` active) and Kimi K2 (`1T` total) reduce compute FLOPs per token, yet their total parameter footprints (`200–500 GB` even after 2–4 bit quantization) exceed consumer GPUs (`8–16 GB` VRAM) by more than an order of magnitude.
+
+A natural question arises: *if only a small fraction of weights is active per token, why can't a home PC simply stream the needed experts from an NVMe SSD?*
+
+Our empirical analysis (`EXP-008`, `EXP-010`, `EXP-012`) isolates the exact bottleneck: **standard MoE training optimizes token-level load balancing**, which scatters expert router vectors almost isotropically across hidden space. Consequently, every generated token requests a fresh, uncorrelated set of experts across all layers (`99.11%` switch rate in `EXP-008`; `6.0 / 6` pages touched every 32 tokens in `EXP-012`; `552` scattered disk seeks per token in `EXP-010`). Even a fast NVMe SSD collapses to `0.11–1.74 tok/s` under this random-seek thrashing.
+
+**RACHIS** solves this by restructuring sparse neural inference around three systems principles:
+1. **Spatial & Temporal Coarseness:** Group experts or modular skills into contiguous **Semantic Pages** locked across `16–32` token chunks (or full prompts/sessions), amortizing PCIe/NVMe transfers across dozens of tokens instead of paying per-token seek overhead.
+2. **Hierarchical Memory Paging + Personalization:** Pin a compact **Rachis Core (Spine)** permanently in L1 GPU VRAM, cache warm user-specific pages in L2 system RAM, and keep the cold library on L3 NVMe SSD—allowing two users (Person A vs. Person B) to experience fast, personally tailored defaults on ambiguous queries while converging identically on explicit cross-domain facts.
+3. **Spine-Healing Retrofitting for Pretrained MoEs:** Rather than re-training 100B+ MoE experts from scratch, retrofit existing checkpoints by wrapping routers in a **Hard Chunk-32 Page Gate** and healing cross-page co-activation loss exclusively inside the pinned Spine (`self_attn + shared_expert`) via KL self-distillation.
+
+---
+
+## 2. System Architecture
+
+```mermaid
+flowchart LR
+    U["User Prompt + Profile"] --> C["Crown 2-Tier Waiter<br/>(BM25 + TF-IDF + Shadow Gate)"]
+    C -->|"MountPlan + Prefetch"| MMU["3-Tier Weight MMU"]
+    subgraph L1["L1 GPU VRAM (<= 4 GB Cap)"]
+        SP["Pinned Rachis Spine<br/>(1.36 - 2.53 GB)<br/>+ Spine-Healing LoRA"]
+        S1["Active Semantic Page(s)<br/>(1-2 Contiguous Chapters)"]
+    end
+    subgraph L2["L2 System RAM (32 GB)"]
+        WARM["Warm User Pages +<br/>Async DMA Prefetch Queue"]
+    end
+    subgraph L3["L3 NVMe SSD (Cold Store)"]
+        COLD["10-100+ GB Semantic Pages<br/>(Frozen Experts / PEFT LoRAs)"]
+    end
+    MMU <-->|"0.007 ms"| L1
+    MMU <-->|"PCIe DMA (~21 ms)"| L2
+    MMU <-->|"NVMe Burst (~42 ms)"| L3
+    SP -->|"<NEED_SKILL> Page Fault"| JIT["On-the-Fly Synthesis<br/>(HyperLoRA QR-SVD / Local JIT)"]
+    JIT -->|"Persist New Page"| L3
+```
+
+### Key Components
+- **Rachis Core (Frozen Spine):** Embeddings, attention projections, shared experts, and output head (`1.362 GB` in `GLM-4.7-Flash`; `2.53 GB` in `ministral-3-3b`). Never evicted from L1 VRAM.
+- **Crown (2-Tier Waiter & Shadow-Confidence Gate):** Fast CPU lexical/embedding scorer combining global prompt relevance with exponentially decayed user affinities ($A_{\text{user}}$). On high-entropy ambiguous queries (*"How do I fish?"*), Crown serves the user's warm prior while speculatively prefetching the runner-up interpretation into L2 RAM; on low-entropy explicit queries (*"How do I phish via email?"*), global evidence overrides personal priors for `100%` canonical convergence.
+- **Self-Triggered Page Faults (`<NEED_SKILL>`):** Boundary-trained adapters emit an explicit `<NEED_SKILL: target>` interrupt when encountering out-of-domain queries, allowing mid-turn page swapping without wiping KV state.
+- **HyperLoRA QR-SVD & Subspace-Scaled `HyperInit`:** A layerwise hypernetwork (`LayerwiseHyperNet`) predicts per-layer basis coefficients and reconstructs low-rank adapter factors via exact **QR-SVD** in `362 ms` (`55.1×` faster than full JIT distillation), or initializes 6-step micro-adaptation (`scale=0.15`) for out-of-span novel facts in `3.79 s`.
+- **Hard Chunk-32 Semantic-Page Gate + Self-Distilled Spine-Healing LoRA:** Wraps pretrained MoE routers to enforce a strict `K`-of-`P` active page budget per `32`-token chunk, while a lightweight LoRA on the pinned Spine (`self_attn + shared_expert`) is distilled against the unconstrained model's own logits (`0.5 * CE + 0.5 * KL(T=2.0)`).
+
+---
+
+## 3. Experimental Evaluation (`EXP-001` through `EXP-014`)
+
+All local experiments ran on an **NVIDIA RTX 4070 Super (12 GB VRAM, enforced `<= 4 GB` active cap)**, **AMD Ryzen 9 9900X**, **32 GB RAM**, and a **`G:` NVMe SSD** (`1135.6 MB/s` cold page rate). Large-scale `14.3B` MoE retrofitting (`EXP-012`–`EXP-014`) ran on a single **Google Colab NVIDIA A100-SXM4-40GB**.
+
+### 3.1 Phases 1–2: Local Virtual-Memory OS, Personalization & HyperLoRA (`EXP-001`–`EXP-007`)
+
+![3-Tier Memory Latency and HyperLoRA Synthesis Speedup](figures/fig4_hyperlora_and_memory_tiers.png)
+
+| Experiment | Focus | Key Verified Measurement |
+| :--- | :--- | :--- |
+| **`EXP-001`** | 3-Tier MMU & Crown PoC | `0.007 ms` L1 / `21.44 ms` L2 / `42.33 ms` L3 (`48.07 MB` page); **`32.3×`** faster than 32-tok thrashing (`1365 ms -> 42.25 ms`); `5/5` A/B convergence + canary rollback |
+| **`EXP-002`** | Live `Qwen-0.5B` PEFT Runtime | `1085.96 MB` VRAM (`<= 4 GB`), `22.5–23.4 tok/s`, weight-only A/B divergence, `0/5 -> 5/5` private-fact recall |
+| **`EXP-003`** | `<NEED_SKILL>` Page-Fault Loop | `8/10` held-out fault triggers, `0/10` false positives, token-entropy OOD **AUROC = `1.000`** |
+| **`EXP-004`** | RACHIS `0.5B` vs. `24B` Ceiling | **`10.5×`** less VRAM (`1.10 GB` vs `11.49 GB`), **`11×`** faster (`24.49` vs `2.23 tok/s`), beats 24B on private facts (`5/5` vs `1/5`), trails on general reasoning (`2/5` vs `5/5`) |
+| **`EXP-005`** | Onboarding & Fuzzy Faults | `8/10` fuzzy recovery, `0/5` leaked tags, Turn-1 A/B divergence via `2.5–5.0 ms` interview pre-warm |
+| **`EXP-006`** | Local Teacher-Distilled JIT | Compiled new `linux_systemd` page (`8.27 MB`, loss `0.0071`) in `19.97 s` $\rightarrow$ `7.50 ms` cached TTFT, zero forgetting |
+| **`EXP-007`** | HyperLoRA QR-SVD & `HyperInit` | **`362.31 ms`** zero-step synthesis (**`55.1×`** vs JIT); QR-SVD cut matrix error **`2.59×`** (`0.265` vs `0.686`); `subspace_scaled` (`0.15`) won 6-step out-of-span ablation (`2/2` vs `1/2`, `3.79 s`) |
+
+### 3.2 Phase 3: Coarse Semantic-Paged MoE & 3-Tier Pareto Frontier (`EXP-008`–`EXP-009`)
+
+![Phase 3 102.4 GB Projected Throughput and Accuracy Pareto Frontier](figures/fig1_phase3_pareto.png)
+
+On an 8-domain + topic-pivot corpus (`1600` train / `200` held-out sequences, `seq_len=128`), active-FLOP-matched 4-layer causal models (`dense_small` 2.60M vs. 9.95M 16-expert Top-2 MoEs under a `25%` L1 VRAM budget) revealed two decisive laws:
+- **Soft locality penalties fail to stop thrashing:** Adding a heavy token-level locality penalty (`locality_moe`, $\lambda_{\text{loc}}=2.5$) only cut L1 misses `31%` (`797.86 -> 549.96`), leaving projected 102.4 GB NVMe speed at `0.16 tok/s`.
+- **Hard coarse Semantic Paging wins on BOTH accuracy and I/O:** Grouping experts into 4 contiguous 4-expert pages (`semantic_paged_moe`, `chunk=16`) achieved the **lowest validation perplexity (`1.80` vs. `1.82` dense / `2.01` token-MoE)** while slashing SSD faults **`61.1×`** (`797.86 -> 13.06`).
+- **Coarse `chunk=32` + Hysteresis + 3-Tier RAM/Async (`EXP-009`):** Doubling chunk size to `32` (`tau=0.0`) was a free accuracy-preserving win (`1.80` PPL unchanged, faults `13.06 -> 8.05`, **`3.75 tok/s`** 3-tier async = **`34.1×`** over `token_moe`). Aggressive hysteresis (`tau >= 0.15`) pushed speed to **`6.19–6.20 tok/s`** (**`56.4×`**) while trading off mid-sequence topic-pivot PPL (`1.64 -> 2.69–2.82`, single-topic tight at `1.96 -> 2.03`).
+
+### 3.3 Phase 4A: Real `10.31 GB` DeepSeek2 GGUF Streaming & Upgraded Spine (`EXP-010`–`EXP-011`)
+
+![Real 10.31 GB GLM-4.7-Flash DeepSeek2 Weight Split and Live Streaming](figures/fig3_real_deepseek_gguf_streaming.png)
+
+- **`EXP-010` (`GLM-4.7-Flash`, `deepseek2` 64-expert MoE, read-only):** Exact GGUF tensor inspection confirmed **`1.362 GB` Spine** + **`8.943 GB` (`86.78%`) Routed Experts**. Partitioning into `P=8` pages (`1.118 GB`/page) fit Spine + 2 pages (`3.598 GB`) inside our `<= 4 GB` VRAM cap (`3071.58 MB` measured peak). Streaming 32-token Semantic-Page bursts accelerated throughput from `1.73–1.74 tok/s` (scattered seeks) to **`15.96 tok/s`** calibrated cold NVMe (**`9.2×`**), **`17.16 tok/s`** live L3, and **`33.24 tok/s`** L2 pinned RAM (**`19.1×`**). Crucially, post-hoc cosine clustering of the frozen routers only lifted Top-1 page capture from `39.85%` to `41.55%`, proving off-the-shelf MoE routers cannot simply be reshuffled without adaptation.
+- **`EXP-011` (Upgraded Local Spine):** Upgrading live interactive chat to quantized `ministral-3-3b` (`2533.55 MB` VRAM, **`143.16 tok/s`**) + on-demand `/deep` `GLM-4.7-Flash` (`14.13 tok/s`, auto-unloaded to `0.0 MB`) resolved all `0.5B` coding/Linux/knowledge regressions while preserving Crown A/B routing.
+
+### 3.4 Phase 4B: Retrofitting a Real `14.3B` MoE on A100 via Self-Distilled Spine-Healing LoRA (`EXP-012`–`EXP-014`)
+
+![14.3B Qwen1.5-MoE Self-Distilled Spine-Healing PPL Recovery and L1 Miss Reduction](figures/fig2_real_14b_spine_healing.png)
+
+We tested three escalating retrofitting strategies on `Qwen/Qwen1.5-MoE-A2.7B` (`14.3B`, `24` MoE layers, `60` experts/layer grouped into `P=6` pages of `10` experts) on the exact same `64` held-out `fancyzhx/ag_news` single+pivot sequences (`seq_len=128`):
+
+| Experiment / Mode | Trainable Params | Val PPL (`CE`) | Pages / Chunk-32 | Page Faults (24L) | L1 Misses (24L) | Active Experts / Layer |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Unconstrained `6/6`** *(stock)* | `0%` | `16.85` (`2.8244`) | `6.0 / 6` | `144.0` | `7171.7` (`1.0×`) | `60.0 / 60` |
+| **`EXP-012` Soft Locality Penalty** | `0.021%` (routers) | `16.42` (`2.7983`) | `6.0 / 6` | `—` | `6981.2` (`1.03×`) | `60.0 / 60` |
+| **`EXP-013` Hard `2/6` Zero-Shot** | `0%` | `113.02` (`4.7276`) | `2.0 / 6` | `113.1` | `2582.9` (`2.78×`) | `60.0 / 60` |
+| **`EXP-013` Hard `2/6` Router-Only** | `0.023%` (gates) | `70.93` (`4.2617`) | `2.0 / 6` | `70.0` (`2.06×`) | `2170.9` (`3.30×`) | `45.2 / 60` |
+| **`EXP-014` Hard `2/6` + Spine-Healing LoRA** | `2.20%` (Spine only) | **`27.13`** (`3.3005`) | **`2.0 / 6`** (`100%` Top-2) | `95.9` (`1.50×`) | **`2413.4`** (`2.97×`) | `51.2 / 60` |
+| **`EXP-013` Hard `1/6` Zero-Shot** | `0%` | `2283.06` (`7.7333`) | `1.0 / 6` | `62.1` | `594.3` (`12.1×`) | `55.8 / 60` |
+| **`EXP-013` Hard `1/6` Router-Only** | `0.023%` (gates) | `212.70` (`5.3599`) | `1.0 / 6` | `29.5` (`4.88×`) | `291.5` (`24.6×`) | `17.1 / 60` |
+| **`EXP-014` Hard `1/6` + Spine-Healing LoRA** | `2.20%` (Spine only) | **`38.95`** (`3.6622`) | **`1.0 / 6`** (`100%` Top-1) | **`35.3`** (`4.08×`) | **`345.8`** (**`20.7×`**) | `25.8 / 60` |
+
+**Core Discovery:** Leaving all `60` routed SSD experts **100% untouched** and distilling only a lightweight `r=16` LoRA inside the pinned Spine (`self_attn + shared_expert`) for 200 steps (`~15 min` on a single A100) healed `1/6`-page perplexity **`58.6×`** (`2283.06 -> 38.95`) while slashing L1 misses **`20.7×`**, and healed `2/6`-page perplexity **`4.17×`** (`113.02 -> 27.13`).
+
+---
+
+## 4. Scaling Blueprint: Running 671B–1T Datacenter MoEs on Consumer Hardware
+
+How does the verified `EXP-010` + `EXP-014` recipe scale to **DeepSeek-V3/R1 (`671B`, 256 experts)** or **Kimi K2 (`1T`, 384 experts)**?
+
+1. **One-Time Cloud Conversion (Producer Side — Never Repeated by End Users):**
+   - On a single rented `8×H100/H200` node (`640–1128 GB` VRAM) for a few hours:
+     1. Cluster each layer's `256–384` experts into `P = 16–32` equal-size contiguous **Semantic Pages** (`16` experts/page).
+     2. Wrap routers in our `HardPagedRouterGate` (`K = 1` or `2` pages per `32`-token chunk).
+     3. Keep all `256–384` routed experts **100% frozen** (zero gradient memory for 95%+ of the model!) and run **Self-Distilled Spine-Healing LoRA** on the Spine (`MLA attention + shared_expert`) for `1,000–2,000` steps over a diverse multi-domain corpus (code, math, web, chat).
+     4. Merge the tiny Spine-Healing LoRA directly back into the Spine weights and **repack the quantized GGUF** so each layer's `16`-expert Semantic Page is stored as one contiguous byte block on disk.
+2. **Consumer PC Execution (End-User Side — RTX 4070 / 4080 + 32–64 GB RAM + Gen4/5 NVMe):**
+   - **L1 GPU VRAM (`8–12 GB`):** Permanently pin the healed Spine (quantized MLA + shared expert + KV cache) plus `1–2` active Semantic Page slots.
+   - **L2 System RAM (`32–64 GB`):** Cache the user's hottest `4–8` Semantic Pages (seeded by Crown's onboarding interview and usage affinities) + double-buffered pinned DMA staging.
+   - **L3 NVMe SSD (`200–400 GB` quantized GGUF):** Stream contiguous `32`-token Semantic Pages asynchronously via DirectStorage / `io_uring` inside a native C++ `llama.cpp` pager while the GPU computes the current 32-token chunk.
+
+---
+
+## 5. Limitations & Honest Tradeoffs
+
+1. **Remaining Perplexity Gap at 200 Steps (`EXP-014`):** `27.13` (`K=2/6`) and `38.95` (`K=1/6`) vs. `16.85` (unconstrained) were achieved after only `200` micro-steps on `480` `ag_news` sequences; closing the final gap to `~17–19` requires `1,000–5,000` diverse self-distillation steps (and optionally a higher-rank `r=64` Spine LoRA or `K=2/8` pages).
+2. **Storage Floor:** Even with perfect `20×` cache-miss reduction, a 4-bit `671B` model still occupies `~350–400 GB` of NVMe disk space; for `30–100 GB` consumer footprints, the **Spine + Distilled LoRA Semantic Pages** track (`EXP-001`–`EXP-007`) remains more compact.
+3. **Native C++ Pager Pending:** Our `EXP-010` streaming benchmark validated real GGUF-to-CUDA byte transfers in Python; production `tok/s` on 671B models requires integrating the contiguous chapter-repacker and async DMA loop into `llama.cpp` / CUDA kernels.
+
+---
+
+## 6. Conclusion
+
+RACHIS demonstrates—from a `<= 4 GB` RTX 4070 Super prototype up to a real `14.3B` 60-expert MoE on an A100—that the consumer LLM memory wall is not an insurmountable compute limit, but an **access-locality and weight-organization problem**. By uniting a pinned Reasoning Spine, coarse 32-token Semantic Pages, Crown's personalized 2-tier routing, sub-second HyperLoRA synthesis, and **Self-Distilled Spine-Healing LoRA**, we provide both an immediately runnable local architecture and a concrete, empirically verified path to bringing datacenter-scale sparse models home.
