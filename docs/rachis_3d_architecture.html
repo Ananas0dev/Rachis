@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RACHIS 3D — How Fragment-Native MoE Works vs. Standard Token-MoE</title>
+  <style>
+    :root {
+      --bg: #080d16;
+      --panel: rgba(15, 23, 38, 0.86);
+      --border: rgba(100, 140, 200, 0.22);
+      --text: #e6eef8;
+      --muted: #8ea3bf;
+      --rachis: #2dd4bf;
+      --token: #f97316;
+      --danger: #ef4444;
+      --ok: #22c55e;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #111c30 0%, var(--bg) 75%);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    #scene {
+      display: block; width: 100vw; height: 100vh; cursor: grab;
+    }
+    #scene:active { cursor: grabbing; }
+
+    .hud-left {
+      position: fixed; top: 16px; left: 16px; width: 340px; max-width: calc(100vw - 32px);
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(12px); border-radius: 14px; padding: 16px;
+      display: flex; flex-direction: column; gap: 12px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+    }
+    .title {
+      font-size: 15px; font-weight: 700; letter-spacing: 0.02em;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .badge {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      background: rgba(45, 212, 191, 0.16); color: var(--rachis); border: 1px solid rgba(45, 212, 191, 0.35);
+    }
+    .sub { font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    button {
+      background: rgba(30, 41, 59, 0.85); color: var(--text);
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 8px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.14); }
+    button.active-rachis {
+      background: rgba(45, 212, 191, 0.2); border-color: var(--rachis); color: #99f6e4;
+    }
+    button.active-token {
+      background: rgba(249, 115, 22, 0.2); border-color: var(--token); color: #fed7aa;
+    }
+    button.active-topic {
+      background: rgba(56, 189, 248, 0.22); border-color: var(--accent); color: #bae6fd;
+    }
+
+    .section-lbl {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); font-weight: 700; margin-bottom: -4px;
+    }
+
+    .stats {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      background: rgba(8, 13, 22, 0.55); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px;
+    }
+    .stat-k { font-size: 10px; color: var(--muted); }
+    .stat-v { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .v-good { color: var(--rachis); }
+    .v-bad { color: var(--token); }
+
+    .hud-bottom {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(12px); border-radius: 999px;
+      padding: 8px 18px; display: flex; gap: 16px; align-items: center;
+      font-size: 12px; color: var(--muted); white-space: nowrap;
+      max-width: calc(100vw - 24px); overflow-x: auto;
+    }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+    .hud-right {
+      position: fixed; top: 16px; right: 16px; width: 250px;
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(12px); border-radius: 14px; padding: 14px;
+      font-size: 12px; line-height: 1.5; color: var(--muted);
+    }
+    .hud-right strong { color: var(--text); }
+    @media (max-width: 820px) { .hud-right { display: none; } }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="hud-left">
+    <div class="title">
+      <span>RACHIS 3D Architecture</span>
+      <span class="badge">EXP-019 Verified</span>
+    </div>
+    <p class="sub" id="modeDesc">
+      <strong>RACHIS Fragment-Native MoE:</strong> The <strong>Spine</strong> stays pinned in GPU VRAM. Each 32-token chapter mounts only <strong>1 of 4 Fragments</strong> (25% of experts) into VRAM while 75% sleeps calmly in RAM/SSD.
+    </p>
+
+    <div class="section-lbl">Architecture Mode</div>
+    <div class="btn-row">
+      <button id="btnRachis" class="active-rachis">RACHIS Fragment</button>
+      <button id="btnToken">Standard Token-MoE</button>
+    </div>
+
+    <div class="section-lbl">Prompt / Topic Stream</div>
+    <div class="btn-grid">
+      <button id="tEng" class="active-topic">English Story (F2)</button>
+      <button id="tMath">Math Problem (F1)</button>
+      <button id="tPy">Python Code (F0)</button>
+      <button id="tPiv">Topic Pivot (F1 → F0)</button>
+    </div>
+
+    <div class="stats">
+      <div>
+        <div class="stat-k">Unique Experts / 32 tok</div>
+        <div class="stat-v v-good" id="stExperts">3.77 / 16 (25%)</div>
+      </div>
+      <div>
+        <div class="stat-k">SSD Page Faults / 256 tok</div>
+        <div class="stat-v v-good" id="stFaults">33.85 (25.8× less)</div>
+      </div>
+      <div>
+        <div class="stat-k">Projected 100GB NVMe</div>
+        <div class="stat-v v-good" id="stSpeed">7.61 tok/s (5.8×)</div>
+      </div>
+      <div>
+        <div class="stat-k">Python AST Syntax</div>
+        <div class="stat-v v-good" id="stAst">63.33% (95% parity)</div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button id="btnPause">Pause Stream</button>
+      <button id="btnSpin">Auto-Orbit: ON</button>
+    </div>
+  </div>
+
+  <div class="hud-right">
+    <div style="font-weight:700; color:var(--text); margin-bottom:6px;">How to Read the 3D Model</div>
+    <div><strong>Center Core (Teal):</strong> Pinned <em>Rachis Spine</em> (Attention + Shared Expert) always inside GPU VRAM.</div>
+    <div style="margin-top:6px;"><strong>Inner Ring (L1 VRAM):</strong> Mounted Fragment snapped to the Spine — zero SSD latency.</div>
+    <div style="margin-top:6px;"><strong>Middle Ring (L2 RAM):</strong> Warm cached Fragments ready for fast PCIe swap.</div>
+    <div style="margin-top:6px;"><strong>Outer Ring (L3 SSD):</strong> Cold unmounted Fragments sleeping on NVMe disk.</div>
+    <div style="margin-top:8px; font-size:11px; color:var(--accent);">Drag to rotate 3D • Scroll to zoom</div>
+  </div>
+
+  <div class="hud-bottom">
+    <span><span class="dot" style="background:#2dd4bf;"></span>Pinned Spine (VRAM)</span>
+    <span><span class="dot" style="background:#38bdf8;"></span>Active Fragment (VRAM)</span>
+    <span><span class="dot" style="background:#a78bfa;"></span>Warm Cache (RAM)</span>
+    <span><span class="dot" style="background:#475569;"></span>Cold Disk (SSD)</span>
+    <span><span class="dot" style="background:#f97316;"></span>Token-MoE SSD Thrash</span>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    let W = 0, H = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    function resize() {
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // Camera state
+    let yaw = 0.55, pitch = 0.42, zoom = 1.0;
+    let dragging = false, lastX = 0, lastY = 0;
+    let autoOrbit = true, paused = false;
+
+    canvas.addEventListener("mousedown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener("mouseup", () => { dragging = false; });
+    window.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      yaw += (e.clientX - lastX) * 0.007;
+      pitch = Math.max(-1.1, Math.min(1.25, pitch + (e.clientY - lastY) * 0.007));
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    canvas.addEventListener("wheel", (e) => {
+      zoom = Math.max(0.55, Math.min(1.9, zoom - e.deltaY * 0.0008));
+    }, { passive: true });
+
+    // Simulation state
+    let mode = "rachis"; // "rachis" | "token"
+    let topic = "eng";   // "eng" | "math" | "py" | "pivot"
+    let tick = 0;
+
+    const FRAGS = [
+      { id: 0, name: "Frag 0: Python / Code", color: "#38bdf8", angle: 0 },
+      { id: 1, name: "Frag 1: Math (36.8%)",  color: "#facc15", angle: Math.PI * 0.5 },
+      { id: 2, name: "Frag 2: English Prose", color: "#2dd4bf", angle: Math.PI },
+      { id: 3, name: "Frag 3: Mixed / Glue",  color: "#a78bfa", angle: Math.PI * 1.5 },
+    ];
+
+    // Each fragment has 4 experts; track current radius & active glow
+    const fragState = FRAGS.map((f) => ({
+      ...f,
+      radius: 260,
+      targetRadius: 260,
+      active: false,
+      experts: [0, 1, 2, 3].map((i) => ({ localId: i, glow: 0 })),
+    }));
+
+    const pulses = []; // animated 3D data packets
+
+    function getTargetFragForTopic(t, step) {
+      if (t === "eng") return 2;
+      if (t === "math") return 1;
+      if (t === "py") return 0;
+      // pivot switches between Math (F1) and Python (F0) every ~180 frames (representing 32-token chunks)
+      return Math.floor(step / 180) % 2 === 0 ? 1 : 0;
+    }
+
+    // 3D projection helper
+    function project(x, y, z) {
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const x1 = x * cy - z * sy;
+      const z1 = x * sy + z * cy;
+      const y2 = y * cp - z1 * sp;
+      const z2 = y * sp + z1 * cp;
+      const fov = 720 * zoom;
+      const dist = 760 + z2;
+      if (dist < 40) return null;
+      const scale = fov / dist;
+      return { sx: W * 0.54 + x1 * scale, sy: H * 0.5 + y2 * scale, scale, depth: z2 };
+    }
+
+    function drawCylinderSpine(items) {
+      // Spine represented as 8 stacked 3D discs (8 Transformer layers)
+      for (let l = 0; l < 8; l++) {
+        const y = (l - 3.5) * 26;
+        const p = project(0, y, 0);
+        if (!p) continue;
+        items.push({
+          depth: p.depth,
+          draw: () => {
+            const r = 34 * p.scale;
+            const h = 14 * p.scale;
+            ctx.save();
+            const grad = ctx.createLinearGradient(p.sx - r, p.sy, p.sx + r, p.sy);
+            grad.addColorStop(0, "rgba(20, 184, 166, 0.35)");
+            grad.addColorStop(0.5, "rgba(45, 212, 191, 0.92)");
+            grad.addColorStop(1, "rgba(13, 148, 136, 0.35)");
+            ctx.fillStyle = grad;
+            ctx.strokeStyle = "#99f6e4";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.ellipse(p.sx, p.sy, r, h * 0.55, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            if (l === 0) {
+              ctx.fillStyle = "#ccfbf1";
+              ctx.font = `700 ${Math.max(10, 12 * p.scale)}px Inter, sans-serif`;
+              ctx.textAlign = "center";
+              ctx.fillText("RACHIS SPINE (VRAM)", p.sx, p.sy - 20 * p.scale);
+            }
+            ctx.restore();
+          },
+        });
+      }
+    }
+
+    function drawTierRings(items) {
+      const rings = [
+        { r: 105, label: "L1 GPU VRAM", col: "rgba(45, 212, 191, 0.25)" },
+        { r: 205, label: "L2 SYSTEM RAM", col: "rgba(167, 139, 250, 0.18)" },
+        { r: 305, label: "L3 NVMe SSD", col: "rgba(148, 163, 184, 0.14)" },
+      ];
+      for (const ring of rings) {
+        const pts = [];
+        for (let i = 0; i <= 64; i++) {
+          const a = (i / 64) * Math.PI * 2;
+          const p = project(Math.cos(a) * ring.r, 115, Math.sin(a) * ring.r);
+          if (p) pts.push(p);
+        }
+        items.push({
+          depth: 450,
+          draw: () => {
+            if (pts.length < 2) return;
+            ctx.save();
+            ctx.strokeStyle = ring.col;
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(pts[0].sx, pts[0].sy);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
+            ctx.stroke();
+            const lp = pts[Math.floor(pts.length * 0.15)];
+            ctx.fillStyle = ring.col.replace(/[\d.]+\)$/, "0.85)");
+            ctx.font = "600 11px Inter, sans-serif";
+            ctx.fillText(ring.label, lp.sx, lp.sy + 14);
+            ctx.restore();
+          },
+        });
+      }
+    }
+
+    function updateSimulation() {
+      const activeFrag = getTargetFragForTopic(topic, tick);
+
+      if (mode === "rachis") {
+        fragState.forEach((f, idx) => {
+          f.active = idx === activeFrag;
+          // Active fragment snaps into L1 VRAM (r=105), 1 warm neighbor in L2 RAM (r=205), others in L3 SSD (r=300)
+          if (f.active) f.targetRadius = 105;
+          else if (idx === (activeFrag + 1) % 4) f.targetRadius = 205;
+          else f.targetRadius = 300;
+          f.radius += (f.targetRadius - f.radius) * 0.08;
+
+          // Inner Top-2 experts pulse inside the mounted fragment only!
+          const e1 = Math.floor(tick / 14) % 4;
+          const e2 = (e1 + 2) % 4;
+          f.experts.forEach((ex, ei) => {
+            const targetG = f.active && (ei === e1 || ei === e2) ? 1.0 : 0.0;
+            ex.glow += (targetG - ex.glow) * 0.22;
+          });
+        });
+
+        if (tick % 8 === 0) {
+          const f = fragState[activeFrag];
+          const a = f.angle + (autoOrbit ? tick * 0.001 : 0);
+          pulses.push({
+            fx: Math.cos(a) * f.radius,
+            fy: (Math.random() - 0.5) * 60,
+            fz: Math.sin(a) * f.radius,
+            tx: 0, ty: (Math.random() - 0.5) * 70, tz: 0,
+            t: 0, color: f.color, speed: 0.06,
+          });
+        }
+      } else {
+        // Standard Token-MoE: every fragment hovers in L2/L3 and chaotic token beams thrash all 16 experts!
+        fragState.forEach((f, idx) => {
+          f.active = true;
+          f.targetRadius = idx === 0 ? 150 : 285;
+          f.radius += (f.targetRadius - f.radius) * 0.06;
+          f.experts.forEach((ex) => {
+            const hit = Math.random() < 0.38 ? 1.0 : 0.15;
+            ex.glow += (hit - ex.glow) * 0.3;
+          });
+        });
+
+        if (tick % 3 === 0) {
+          const rf = fragState[Math.floor(Math.random() * 4)];
+          const a = rf.angle + (autoOrbit ? tick * 0.001 : 0);
+          pulses.push({
+            fx: Math.cos(a) * rf.radius,
+            fy: (Math.random() - 0.5) * 80,
+            fz: Math.sin(a) * rf.radius,
+            tx: 0, ty: (Math.random() - 0.5) * 70, tz: 0,
+            t: 0, color: "#f97316", speed: 0.045,
+          });
+        }
+      }
+
+      for (let i = pulses.length - 1; i >= 0; i--) {
+        pulses[i].t += pulses[i].speed;
+        if (pulses[i].t >= 1) pulses.splice(i, 1);
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, W, H);
+      if (!paused) {
+        tick++;
+        if (autoOrbit && !dragging) yaw += 0.0035;
+        updateSimulation();
+      }
+
+      const items = [];
+      drawTierRings(items);
+      drawCylinderSpine(items);
+
+      // Draw each Fragment + its 4 Expert cubes
+      fragState.forEach((f) => {
+        const baseA = f.angle;
+        const cx = Math.cos(baseA) * f.radius;
+        const cz = Math.sin(baseA) * f.radius;
+        const pc = project(cx, 0, cz);
+        if (pc) {
+          items.push({
+            depth: pc.depth + 5,
+            draw: () => {
+              ctx.save();
+              ctx.fillStyle = f.active ? "#f8fafc" : "#64748b";
+              ctx.font = `700 ${Math.max(10, 11.5 * pc.scale)}px Inter, sans-serif`;
+              ctx.textAlign = "center";
+              ctx.fillText(f.name, pc.sx, pc.sy - 58 * pc.scale);
+              ctx.restore();
+            },
+          });
+        }
+
+        // 4 expert nodes arranged in a 2x2 vertical cluster per Fragment
+        f.experts.forEach((ex, ei) => {
+          const ox = (ei % 2 === 0 ? -18 : 18);
+          const oy = (ei < 2 ? -22 : 22);
+          const exPos = {
+            x: cx + Math.cos(baseA + Math.PI / 2) * ox,
+            y: oy,
+            z: cz + Math.sin(baseA + Math.PI / 2) * ox,
+          };
+          const p = project(exPos.x, exPos.y, exPos.z);
+          if (!p) return;
+
+          items.push({
+            depth: p.depth,
+            draw: () => {
+              const sz = (14 + ex.glow * 6) * p.scale;
+              ctx.save();
+              const isHot = ex.glow > 0.35;
+              ctx.fillStyle = isHot
+                ? (mode === "rachis" ? f.color : "#f97316")
+                : (f.targetRadius < 230 ? "rgba(100, 116, 139, 0.55)" : "rgba(51, 65, 85, 0.4)");
+              ctx.strokeStyle = isHot ? "#ffffff" : "rgba(148, 163, 184, 0.35)";
+              ctx.lineWidth = isHot ? 1.8 : 1.0;
+              if (isHot) {
+                ctx.shadowColor = mode === "rachis" ? f.color : "#f97316";
+                ctx.shadowBlur = 16 * ex.glow;
+              }
+              ctx.beginPath();
+              ctx.roundRect(p.sx - sz * 0.5, p.sy - sz * 0.5, sz, sz, 4 * p.scale);
+              ctx.fill();
+              ctx.stroke();
+              ctx.restore();
+            },
+          });
+        });
+      });
+
+      // Draw animated routing beams & packets
+      for (const pl of pulses) {
+        const pFrom = project(pl.fx, pl.fy, pl.fz);
+        const pTo = project(pl.tx, pl.ty, pl.tz);
+        const curX = pl.fx + (pl.tx - pl.fx) * pl.t;
+        const curY = pl.fy + (pl.ty - pl.fy) * pl.t;
+        const curZ = pl.fz + (pl.tz - pl.fz) * pl.t;
+        const pCur = project(curX, curY, curZ);
+        if (!pFrom || !pTo || !pCur) continue;
+
+        items.push({
+          depth: pCur.depth - 10,
+          draw: () => {
+            ctx.save();
+            ctx.strokeStyle = pl.color;
+            ctx.globalAlpha = 0.25;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(pFrom.sx, pFrom.sy);
+            ctx.lineTo(pTo.sx, pTo.sy);
+            ctx.stroke();
+
+            ctx.globalAlpha = 0.95;
+            ctx.fillStyle = "#ffffff";
+            ctx.shadowColor = pl.color;
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(pCur.sx, pCur.sy, 4 * pCur.scale, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          },
+        });
+      }
+
+      // Painter's algorithm sort (back to front)
+      items.sort((a, b) => b.depth - a.depth);
+      for (const it of items) it.draw();
+
+      requestAnimationFrame(render);
+    }
+
+    // UI bindings
+    const btnRachis = document.getElementById("btnRachis");
+    const btnToken = document.getElementById("btnToken");
+    const modeDesc = document.getElementById("modeDesc");
+    const stExperts = document.getElementById("stExperts");
+    const stFaults = document.getElementById("stFaults");
+    const stSpeed = document.getElementById("stSpeed");
+    const stAst = document.getElementById("stAst");
+
+    function setMode(m) {
+      mode = m;
+      if (m === "rachis") {
+        btnRachis.className = "active-rachis";
+        btnToken.className = "";
+        modeDesc.innerHTML = `<strong>RACHIS Fragment-Native MoE:</strong> The <strong>Spine</strong> stays pinned in GPU VRAM. Each 32-token chapter mounts only <strong>1 of 4 Fragments</strong> (25% of experts) into VRAM while 75% sleeps calmly in RAM/SSD.`;
+        stExperts.textContent = "3.77 / 16 (25%)"; stExperts.className = "stat-v v-good";
+        stFaults.textContent = "33.85 (25.8× less)"; stFaults.className = "stat-v v-good";
+        stSpeed.textContent = "7.61 tok/s (5.8×)"; stSpeed.className = "stat-v v-good";
+        stAst.textContent = "63.33% (95% parity)"; stAst.className = "stat-v v-good";
+      } else {
+        btnRachis.className = "";
+        btnToken.className = "active-token";
+        modeDesc.innerHTML = `<strong>Standard Token-MoE (DeepSeek/Kimi):</strong> Every single word scatters randomly across <strong>12.17 / 16</strong> experts per 32 tokens, causing relentless <strong>SSD thrashing</strong> on consumer PCs.`;
+        stExperts.textContent = "12.17 / 16 (76%)"; stExperts.className = "stat-v v-bad";
+        stFaults.textContent = "872.89 (Thrashing!)"; stFaults.className = "stat-v v-bad";
+        stSpeed.textContent = "1.31 tok/s (SSD lag)"; stSpeed.className = "stat-v v-bad";
+        stAst.textContent = "66.67% (Baseline)"; stAst.className = "stat-v v-bad";
+      }
+    }
+    btnRachis.onclick = () => setMode("rachis");
+    btnToken.onclick = () => setMode("token");
+
+    const topicBtns = {
+      eng: document.getElementById("tEng"),
+      math: document.getElementById("tMath"),
+      py: document.getElementById("tPy"),
+      pivot: document.getElementById("tPiv"),
+    };
+    Object.entries(topicBtns).forEach(([k, btn]) => {
+      btn.onclick = () => {
+        topic = k;
+        Object.values(topicBtns).forEach((b) => (b.className = ""));
+        btn.className = "active-topic";
+      };
+    });
+
+    const btnPause = document.getElementById("btnPause");
+    const btnSpin = document.getElementById("btnSpin");
+    btnPause.onclick = () => {
+      paused = !paused;
+      btnPause.textContent = paused ? "Resume Stream" : "Pause Stream";
+    };
+    btnSpin.onclick = () => {
+      autoOrbit = !autoOrbit;
+      btnSpin.textContent = `Auto-Orbit: ${autoOrbit ? "ON" : "OFF"}`;
+    };
+
+    render();
+  </script>
+</body>
+</html>
