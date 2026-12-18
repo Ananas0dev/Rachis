@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use RACHIS or its experimental framework in your research, please cite it using the metadata below."
+title: "RACHIS: Routing-Aware Coarse Hierarchical Intelligent Spine"
+type: software
+version: "0.1.0"
+date-released: "2026-12-18"
+license: Apache-2.0
+authors:
+  - family-names: "YOUR_LAST_NAME"
+    given-names: "YOUR_FIRST_NAME"
+    orcid: "https://orcid.org/0000-0000-0000-0000"
+    affiliation: "Independent Researcher (Imam Abdulrahman Bin Faisal University Alumni)"
+keywords:
+  - mixture-of-experts
+  - llm-offloading
+  - semantic-paging
+  - edge-ai
+  - causal-routing
+abstract: >-
+  RACHIS resolves the consumer LLM memory wall by pairing a pinned Reasoning Spine
+  and Shared Expert with strictly causal, chunk-level discrete Fragment routing
+  and Elastic Adaptive-K selection over multi-tier VRAM/RAM/NVMe storage.
