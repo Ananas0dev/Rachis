@@ -6,9 +6,9 @@ version: "0.1.0"
 date-released: "2026-12-18"
 license: Apache-2.0
 authors:
-  - family-names: "YOUR_LAST_NAME"
-    given-names: "YOUR_FIRST_NAME"
-    orcid: "https://orcid.org/0000-0000-0000-0000"
+  - family-names: "Gazzaz"
+    given-names: "Anas"
+    orcid: "https://orcid.org/0009-0009-9881-1322"
     affiliation: "Independent Researcher (Imam Abdulrahman Bin Faisal University Alumni)"
 keywords:
   - mixture-of-experts
