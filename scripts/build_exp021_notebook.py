@@ -106,6 +106,7 @@ try:
         bnb_4bit_quant_type="nf4",
         bnb_4bit_compute_dtype=compute_dtype,
         bnb_4bit_use_double_quant=True,
+        llm_int8_skip_modules=["mlp.gate", "gate", "shared_expert_gate", "lm_head"],
     )
     base_model = AutoModelForCausalLM.from_pretrained(
         PRIMARY_MODEL,
@@ -185,9 +186,9 @@ class CausalChunkFragmentGate(nn.Module):
         super().__init__()
         self.top_k = int(getattr(orig_gate, "top_k", top_k))
         self.norm_topk_prob = bool(getattr(orig_gate, "norm_topk_prob", norm_topk_prob))
-        self.weight = nn.Parameter(orig_gate.weight.detach().clone())
+        self.weight = nn.Parameter(orig_gate.weight.detach().float().clone())
         orig_b = getattr(orig_gate, "bias", None)
-        self.bias = nn.Parameter(orig_b.detach().clone()) if orig_b is not None else None
+        self.bias = nn.Parameter(orig_b.detach().float().clone()) if orig_b is not None else None
         self.num_experts = self.weight.shape[0]
         self.d_model = self.weight.shape[1]
         self.num_pages = num_pages
@@ -241,10 +242,10 @@ class CausalChunkFragmentGate(nn.Module):
         self._last_selected_experts = selected_experts
         self._last_selected_weights = routing_weights
         if self.return_len == 1:
-            return logits
+            return logits.to(x_dtype)
         if self.return_len == 2:
             return routing_weights, selected_experts
-        return logits, routing_weights, selected_experts
+        return logits.to(x_dtype), routing_weights, selected_experts
 
     def _select_page_mask(
         self,
@@ -272,7 +273,7 @@ class CausalChunkFragmentGate(nn.Module):
 
     def forward(self, x: torch.Tensor):
         x_2d = x.reshape(-1, self.d_model)
-        raw_logits = F.linear(x_2d, self.weight, self.bias)
+        raw_logits = F.linear(x_2d.to(self.weight.dtype), self.weight, self.bias)
         if self.mode == "full" or self.active_pages >= self.num_pages:
             return self._pack_return(raw_logits, x.dtype)
 
@@ -425,16 +426,25 @@ K_WIDE = NUM_PAGES // 2                                      # 4/8 (50%) or 3/6 
 for l_idx, layer in enumerate(decoder_layers):
     mlp = getattr(layer, "mlp", None)
     gate = getattr(mlp, "gate", None) if mlp is not None else None
-    if gate is not None and hasattr(gate, "weight") and gate.weight.dim() == 2 and gate.weight.shape[0] == num_experts:
-        pm = cluster_experts_into_pages(gate.weight.detach().float().cpu().numpy(), NUM_PAGES, seed=42 + l_idx)
-        wg = CausalChunkFragmentGate(
-            gate, pm, num_pages=NUM_PAGES, top_k=top_k, norm_topk_prob=norm_topk_prob, chunk_size=CHUNK_SIZE, hysteresis_tau=HYSTERESIS_TAU
-        )
-        mlp.gate = wg
-        wrapped_gates.append(wg)
-        page_maps.append(pm)
-        if not has_linear_experts and hasattr(mlp, "experts"):
-            mlp.experts = FusedExpertResidualLoRA(mlp.experts, wg, d_model=d_model_cfg, r=LORA_R)
+    if gate is not None:
+        # Dequantize if bitsandbytes still packed gate into 1D 4-bit
+        if hasattr(gate, "weight") and hasattr(gate.weight, "quant_state"):
+            import bitsandbytes as bnb
+            w_deq = bnb.functional.dequantize_4bit(gate.weight.data, gate.weight.quant_state).float()
+            new_lin = nn.Linear(w_deq.shape[1], w_deq.shape[0], bias=False, device=w_deq.device, dtype=torch.float32)
+            with torch.no_grad():
+                new_lin.weight.copy_(w_deq)
+            gate = new_lin
+        if hasattr(gate, "weight") and gate.weight.dim() == 2 and gate.weight.shape[0] == num_experts:
+            pm = cluster_experts_into_pages(gate.weight.detach().float().cpu().numpy(), NUM_PAGES, seed=42 + l_idx)
+            wg = CausalChunkFragmentGate(
+                gate, pm, num_pages=NUM_PAGES, top_k=top_k, norm_topk_prob=norm_topk_prob, chunk_size=CHUNK_SIZE, hysteresis_tau=HYSTERESIS_TAU
+            )
+            mlp.gate = wg
+            wrapped_gates.append(wg)
+            page_maps.append(pm)
+            if not has_linear_experts and hasattr(mlp, "experts"):
+                mlp.experts = FusedExpertResidualLoRA(mlp.experts, wg, d_model=d_model_cfg, r=LORA_R)
 
 assert len(wrapped_gates) > 0, "No MoE gates matched!"
 for wg in wrapped_gates:
