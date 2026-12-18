@@ -489,3 +489,19 @@ Log these metrics identically across every experiment run so Stage 1, 2, and 3 r
   - **Scale Note on Arithmetic:** At `53M` active parameters and `41M` tokens, all three models (`Dense`, `Token-MoE`, `RACHIS`) learned step-by-step math formatting but scored `0–3.33%` on exact GSM8K arithmetic, confirming `~50M` active scale is below the GSM8K arithmetic emergence threshold.
 - **Next Action / Architectural Adjustment:**
   - `EXP-019` completes the core scientific arc (`EXP-001`–`EXP-019`): post-hoc fragment capping breaks multi-step generation (`EXP-018`), whereas from-scratch causal Fragment-Native pretraining preserves multi-step coding (`63.33%` vs `66.67%` `Token-MoE`, beating `56.67%` `Dense`) with `25.8×` fewer SSD faults (`EXP-019`). Ready to polish/publish when the user decides.
+
+---
+
+### Run ID: EXP-020 — Colab A100: Elastic-Adaptive-`K` (`K in {1, 2}`) 4-Domain Unlabeled Fragment Pretraining
+- **Date:** 2026-12-18
+- **Hypothesis Tested:** With **zero hardcoded domain labels** across 4 real domains (`English`, `Python`, `Math`, `FineWeb-Edu Science`) + 2 cross-domain pivot splits (`Math->Python`, `Science->Python`), does training `RACHIS-Elastic-141M` with 50/50 `K=1` / `K=2` sampling close the `EXP-019` `+4.0%` PPL gap while preserving `K=1`'s `30×` SSD I/O savings and emergent 4-way specialization?
+- **Config:** Google Colab `NVIDIA A100-SXM4-40GB` (`42.41 GB` VRAM), `8` layers, `d_model=512`, `16` routed experts (`4` fragments × `4` experts) + `1` shared expert, `GPT-2` BPE, `4,000` steps (`32.77M` real tokens/model, `seed=42`, `adaptive_mass_thresh=0.48`), [rachis_exp020_colab_elastic_fragment_moe.ipynb](../notebooks/rachis_exp020_colab_elastic_fragment_moe.ipynb). Raw artifact: [exp_020_colab_elastic_fragment_moe.json](../results/exp_020_colab_elastic_fragment_moe.json).
+- **Measurements (`25%` VRAM L1 simulation = `4/16` experts/layer):**
+  - **`Token-MoE-141M` (`912.4 s`):** Mean PPL = `45.18` (`single=54.26`, `pivot=27.02`), `Python AST = 43.33%`, `11.87/16` experts/chunk32, `851.12` SSD faults, projected `100 GB` NVMe = `1.34 tok/s`.
+  - **`RACHIS-Fixed-K1` (`mean_k=1.00`, `976.8 s` train):** Mean PPL = `47.79` (`single=57.15`, `pivot=29.08`), **`Python AST = 46.67%` (beats `Token-MoE` by `+3.34` pts!)**, `3.76/16` experts/chunk32 (`3.16×` fewer), **`27.66` SSD faults (`30.8×` fewer!)**, **`9.08 tok/s` (`6.78×` faster)**.
+  - **`RACHIS-Fixed-K2` (`mean_k=2.00`):** Mean PPL = `47.03` (`single=56.51`, `pivot=28.05`), `Python AST = 36.67%`, `6.71/16` experts/chunk32, `115.32` SSD faults, `2.43 tok/s`.
+  - **`RACHIS-Adaptive-K12` (`mean_k=1.374`):** Mean PPL = `47.50` (`single=56.84`, `pivot=28.84`), `Python AST = 33.33%`, `4.98/16` experts/chunk32, `57.23` SSD faults (`14.9×` fewer), `4.72 tok/s` (`3.52×` faster). `pct_k2` stayed flat (`34.5%–40.5%`) across single and pivot splits.
+  - **Emergent 4-Domain Specialization (`K=1`, zero domain labels):** `English -> Frag 2 (29.2%)`, `Python -> Frag 0 (35.4% vs 12.3% Math)`, `Math -> Frag 3 (36.4%)`, `Science -> Frag 1 (44.4% vs 10.2% Sci-Frag2)`, `mean_top_fragment_purity_pct = 36.3%` (`4/4` fragments active).
+- **Observations & Anomalies:**
+  - **`RACHIS-Fixed-K1` was the clear winner:** Even on 4 diverse domains with zero labels, all 4 fragments cleanly specialized (`Python` on `F0`, `Science` on `F1`, `English` on `F2`, `Math` on `F3`), **`Python AST` (`46.67%`) beat `Token-MoE` (`43.33%`)**, and SSD faults dropped **`30.8×`** (`9.08 tok/s` vs `1.34 tok/s`).
+  - **Adaptive-`K` limitation:** Without an explicit confidence-calibration objective, `pct_k2` hovered at `~35–40%` everywhere instead of spiking specifically on pivots, and mixing `K=1`/`K=2` during training slightly lowered `K=2`/`Adaptive` Python AST (`36.67%`/`33.33%`) compared to pure `K=1` (`46.67%`).

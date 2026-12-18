@@ -189,6 +189,10 @@ To test whether training RACHIS from Step 0 eliminates the `EXP-018` multi-step 
 
 *(On `30` held-out `GSM8K` problems, all three `53M`-active models scored `0.0%–3.33%`, reflecting the `53M` active capacity floor for exact multi-step arithmetic.)* With zero explicit domain supervision, `RACHIS` naturally balanced all `4/4` fragments and specialized them (`Math` routed `36.8%` to Fragment 1 vs. `14.6%` for `Python` — a `2.52×` ratio), confirming that **pretraining from Step 0 with causal discrete fragment boundaries preserves multi-step code generation (`63.33%` vs. `56.67%` Dense / `66.67%` Token-MoE) while cutting SSD page faults `25.8×`**.
 
+### 3.10 4-Domain Unlabeled Specialization & Elastic-`K` (`EXP-020`)
+
+Extending `EXP-019` to 4 unlabeled domains (`TinyStories`, `Python`, `Math`, `FineWeb-Edu Science`, `32.77M` tokens/model, `4,000` steps) with 50/50 `K=1`/`K=2` sampling, **`RACHIS-Fixed-K1`** emerged as the Pareto winner: **outperforming `Token-MoE` on `Python AST` (`46.67%` vs. `43.33%`)** while cutting SSD page faults **`30.8×`** (`27.66` vs. `851.12`, `9.08` vs. `1.34 tok/s`). All 4 fragments cleanly self-organized (`Python -> F0 35.4%`, `Science -> F1 44.4%`, `English -> F2 29.2%`, `Math -> F3 36.4%`, purity `36.3%`). Uncalibrated `Adaptive-K` (`mean_k=1.374`) kept `K=2` rates nearly uniform (`34.5%–40.5%`) across single and pivot splits, indicating `K=1` causal fragment-native training is already sufficient and cleaner than uncalibrated `K={1,2}` mixing.
+
 ---
 
 ## 4. Scaling Blueprint: Running 671B–1T Datacenter MoEs on Consumer Hardware

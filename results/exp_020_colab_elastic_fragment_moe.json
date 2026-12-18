@@ -1,0 +1,364 @@
+{
+  "experiment": "EXP-020",
+  "title": "From-Scratch Elastic-Adaptive-K (1 or 2) Fragment-Native MoE on 4 Domains & Cross-Domain Pivots",
+  "gpu_name": "NVIDIA A100-SXM4-40GB",
+  "vram_gb": 42.41,
+  "config": {
+    "n_layers": 8,
+    "d_model": 512,
+    "n_heads": 8,
+    "d_ff_exp": 512,
+    "num_experts": 16,
+    "num_frags": 4,
+    "top_k_inner": 2,
+    "seq_len": 256,
+    "chunk_size": 32,
+    "train_steps": 4000,
+    "batch_size": 32,
+    "tokens_per_model": 32768000,
+    "adaptive_mass_thresh": 0.48,
+    "seeds": [
+      42
+    ]
+  },
+  "runs": [
+    {
+      "seed": 42,
+      "train": {
+        "token_moe": {
+          "label": "Token-MoE-141M",
+          "arch_kind": "token_moe",
+          "seed": 42,
+          "total_params": 141149184,
+          "active_params": 53068800,
+          "train_time_s": 912.4,
+          "history": [
+            {
+              "step": 1,
+              "train_ce": 10.8595,
+              "val_ppl": 49983.48,
+              "elapsed_s": 2.3
+            },
+            {
+              "step": 500,
+              "train_ce": 4.0348,
+              "val_ppl": 62.52,
+              "elapsed_s": 116.1
+            },
+            {
+              "step": 1000,
+              "train_ce": 3.4212,
+              "val_ppl": 38.49,
+              "elapsed_s": 230.8
+            },
+            {
+              "step": 1500,
+              "train_ce": 3.0988,
+              "val_ppl": 29.58,
+              "elapsed_s": 344.2
+            },
+            {
+              "step": 2000,
+              "train_ce": 2.8547,
+              "val_ppl": 25.07,
+              "elapsed_s": 457.9
+            },
+            {
+              "step": 2500,
+              "train_ce": 2.7093,
+              "val_ppl": 22.78,
+              "elapsed_s": 571.3
+            },
+            {
+              "step": 3000,
+              "train_ce": 2.5821,
+              "val_ppl": 21.2,
+              "elapsed_s": 684.8
+            },
+            {
+              "step": 3500,
+              "train_ce": 2.4746,
+              "val_ppl": 20.35,
+              "elapsed_s": 798.6
+            },
+            {
+              "step": 4000,
+              "train_ce": 2.4233,
+              "val_ppl": 20.06,
+              "elapsed_s": 911.7
+            }
+          ]
+        },
+        "rachis_elastic": {
+          "label": "RACHIS-Elastic-141M",
+          "arch_kind": "rachis_elastic",
+          "seed": 42,
+          "total_params": 141165568,
+          "active_params": 53085184,
+          "train_time_s": 976.8,
+          "history": [
+            {
+              "step": 1,
+              "train_ce": 10.8495,
+              "val_ppl": 49847.57,
+              "elapsed_s": 0.7
+            },
+            {
+              "step": 500,
+              "train_ce": 4.0895,
+              "val_ppl": 65.16,
+              "elapsed_s": 123.2
+            },
+            {
+              "step": 1000,
+              "train_ce": 3.4934,
+              "val_ppl": 40.85,
+              "elapsed_s": 246.2
+            },
+            {
+              "step": 1500,
+              "train_ce": 3.1652,
+              "val_ppl": 30.89,
+              "elapsed_s": 367.6
+            },
+            {
+              "step": 2000,
+              "train_ce": 2.9258,
+              "val_ppl": 26.23,
+              "elapsed_s": 488.7
+            },
+            {
+              "step": 2500,
+              "train_ce": 2.7842,
+              "val_ppl": 23.62,
+              "elapsed_s": 610.3
+            },
+            {
+              "step": 3000,
+              "train_ce": 2.6653,
+              "val_ppl": 22.13,
+              "elapsed_s": 732.4
+            },
+            {
+              "step": 3500,
+              "train_ce": 2.5656,
+              "val_ppl": 21.26,
+              "elapsed_s": 854.8
+            },
+            {
+              "step": 4000,
+              "train_ce": 2.519,
+              "val_ppl": 20.83,
+              "elapsed_s": 976.0
+            }
+          ]
+        }
+      },
+      "eval": {
+        "token_moe": {
+          "tag": "Token-MoE-141M",
+          "perplexity": {
+            "english": 6.85,
+            "python": 5.29,
+            "math": 16.76,
+            "science": 188.14,
+            "pivot_math_py": 12.75,
+            "pivot_sci_py": 41.29,
+            "mean_single": 54.26,
+            "mean_pivot": 27.02,
+            "mean_overall": 45.18
+          },
+          "k_by_split": {},
+          "python_ast_valid_pct": 43.33,
+          "io_simulation_25pct_vram": {
+            "mode": "Token-MoE-141M",
+            "mean_k_frags": 4.0,
+            "mean_unique_experts_per_chunk32": 11.87,
+            "mean_l1_misses_per_256tok_8layers": 851.12,
+            "mean_ssd_page_faults_per_256tok_8layers": 851.12,
+            "projected_100gb_nvme_tok_s": 1.34
+          },
+          "fragment_specialization": {}
+        },
+        "rachis_k1": {
+          "tag": "RACHIS-Fixed-K1",
+          "perplexity": {
+            "english": 7.37,
+            "python": 5.53,
+            "math": 17.74,
+            "science": 197.96,
+            "pivot_math_py": 13.6,
+            "pivot_sci_py": 44.56,
+            "mean_single": 57.15,
+            "mean_pivot": 29.08,
+            "mean_overall": 47.79
+          },
+          "k_by_split": {
+            "english": {
+              "mean_k": 1.0,
+              "pct_k2": 0.0
+            },
+            "python": {
+              "mean_k": 1.0,
+              "pct_k2": 0.0
+            },
+            "math": {
+              "mean_k": 1.0,
+              "pct_k2": 0.0
+            },
+            "science": {
+              "mean_k": 1.0,
+              "pct_k2": 0.0
+            },
+            "pivot_math_py": {
+              "mean_k": 1.0,
+              "pct_k2": 0.0
+            },
+            "pivot_sci_py": {
+              "mean_k": 1.0,
+              "pct_k2": 0.0
+            }
+          },
+          "python_ast_valid_pct": 46.67,
+          "io_simulation_25pct_vram": {
+            "mode": "RACHIS-Fixed-K1",
+            "mean_k_frags": 1.0,
+            "mean_unique_experts_per_chunk32": 3.76,
+            "mean_l1_misses_per_256tok_8layers": 110.64,
+            "mean_ssd_page_faults_per_256tok_8layers": 27.66,
+            "projected_100gb_nvme_tok_s": 9.08
+          },
+          "fragment_specialization": {
+            "domain_to_fragment_pct": {
+              "english": [
+                21.1,
+                23.0,
+                29.2,
+                26.7
+              ],
+              "python": [
+                35.4,
+                17.4,
+                27.7,
+                19.5
+              ],
+              "math": [
+                12.3,
+                26.5,
+                24.8,
+                36.4
+              ],
+              "science": [
+                24.8,
+                44.4,
+                10.2,
+                20.6
+              ]
+            },
+            "mean_top_fragment_purity_pct": 36.3
+          }
+        },
+        "rachis_k2": {
+          "tag": "RACHIS-Fixed-K2",
+          "perplexity": {
+            "english": 7.3,
+            "python": 5.43,
+            "math": 17.36,
+            "science": 195.96,
+            "pivot_math_py": 13.07,
+            "pivot_sci_py": 43.04,
+            "mean_single": 56.51,
+            "mean_pivot": 28.05,
+            "mean_overall": 47.03
+          },
+          "k_by_split": {
+            "english": {
+              "mean_k": 2.0,
+              "pct_k2": 100.0
+            },
+            "python": {
+              "mean_k": 2.0,
+              "pct_k2": 100.0
+            },
+            "math": {
+              "mean_k": 2.0,
+              "pct_k2": 100.0
+            },
+            "science": {
+              "mean_k": 2.0,
+              "pct_k2": 100.0
+            },
+            "pivot_math_py": {
+              "mean_k": 2.0,
+              "pct_k2": 100.0
+            },
+            "pivot_sci_py": {
+              "mean_k": 2.0,
+              "pct_k2": 100.0
+            }
+          },
+          "python_ast_valid_pct": 36.67,
+          "io_simulation_25pct_vram": {
+            "mode": "RACHIS-Fixed-K2",
+            "mean_k_frags": 2.0,
+            "mean_unique_experts_per_chunk32": 6.71,
+            "mean_l1_misses_per_256tok_8layers": 461.27,
+            "mean_ssd_page_faults_per_256tok_8layers": 115.32,
+            "projected_100gb_nvme_tok_s": 2.43
+          },
+          "fragment_specialization": {}
+        },
+        "rachis_adaptive": {
+          "tag": "RACHIS-Adaptive-K12",
+          "perplexity": {
+            "english": 7.34,
+            "python": 5.5,
+            "math": 17.62,
+            "science": 196.88,
+            "pivot_math_py": 13.48,
+            "pivot_sci_py": 44.21,
+            "mean_single": 56.84,
+            "mean_pivot": 28.84,
+            "mean_overall": 47.5
+          },
+          "k_by_split": {
+            "english": {
+              "mean_k": 1.404,
+              "pct_k2": 40.4
+            },
+            "python": {
+              "mean_k": 1.35,
+              "pct_k2": 35.0
+            },
+            "math": {
+              "mean_k": 1.405,
+              "pct_k2": 40.5
+            },
+            "science": {
+              "mean_k": 1.345,
+              "pct_k2": 34.5
+            },
+            "pivot_math_py": {
+              "mean_k": 1.385,
+              "pct_k2": 38.5
+            },
+            "pivot_sci_py": {
+              "mean_k": 1.364,
+              "pct_k2": 36.4
+            }
+          },
+          "python_ast_valid_pct": 33.33,
+          "io_simulation_25pct_vram": {
+            "mode": "RACHIS-Adaptive-K12",
+            "mean_k_frags": 1.374,
+            "mean_unique_experts_per_chunk32": 4.98,
+            "mean_l1_misses_per_256tok_8layers": 228.92,
+            "mean_ssd_page_faults_per_256tok_8layers": 57.23,
+            "projected_100gb_nvme_tok_s": 4.72
+          },
+          "fragment_specialization": {}
+        }
+      }
+    }
+  ]
+}
