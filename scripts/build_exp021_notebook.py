@@ -43,7 +43,7 @@ CELL_0_MD = r"""
 """
 
 CELL_1_SETUP = r"""
-!pip -q install -U transformers datasets accelerate bitsandbytes peft scikit-learn sympy
+!pip -q install -U "transformers>=4.51.3,<5.0.0" datasets accelerate bitsandbytes peft scikit-learn sympy
 
 import ast
 import json
@@ -69,14 +69,11 @@ gpu_name = torch.cuda.get_device_name(0)
 vram_gb = torch.cuda.get_device_properties(0).total_memory / 1e9
 
 # --- Model & Experiment Knobs ---
-PRIMARY_MODEL = "unsloth/Qwen3-30B-A3B-Instruct-2507-bnb-4bit"
-FALLBACK_MODEL = "Qwen/Qwen3-30B-A3B-Instruct-2507"
+PRIMARY_MODEL = "Qwen/Qwen3-30B-A3B-Instruct-2507"   # 30.5B total / 3.3B active (~18 GB in 4-bit NF4)
+FALLBACK_MODEL = "Qwen/Qwen1.5-MoE-A2.7B-Chat"       # 14.3B BF16 (~28.6 GB, proven in EXP-018)
 
 SEQ_LEN = 256
 CHUNK_SIZE = 32
-NUM_PAGES = 8               # 128 experts -> 8 fragments of 16 experts/layer
-K_TARGET = 2                # 2/8 fragments = 25% of experts active in VRAM
-K_WIDE = 4                  # 4/8 fragments = 50% of experts active in VRAM
 HYSTERESIS_TAU = 0.08
 
 HEAL_STEPS = 200            # 200 x grad_accum(4) = 800 balanced 256-tok sequences (~35-45 min); set 600 for 2-3h deeper run
@@ -91,8 +88,8 @@ N_MMLU_PRO = 50
 N_HUMANEVAL = 20
 N_MATH500 = 20
 
-print(f"GPU: {gpu_name} ({vram_gb:.1f} GB VRAM) | Target={PRIMARY_MODEL}")
-print(f"Steps={HEAL_STEPS} x {GRAD_ACCUM} accum | P={NUM_PAGES} fragments | K in {{{K_TARGET}, {K_WIDE}}} | LoRA r={LORA_R}")
+print(f"GPU: {gpu_name} ({vram_gb:.1f} GB VRAM) | Primary={PRIMARY_MODEL} (fallback={FALLBACK_MODEL})")
+print(f"Steps={HEAL_STEPS} x {GRAD_ACCUM} accum | LoRA r={LORA_R}")
 """
 
 CELL_2_MODEL_AND_GATE = r'''
@@ -104,15 +101,6 @@ t0 = time.perf_counter()
 
 try:
     tokenizer = AutoTokenizer.from_pretrained(PRIMARY_MODEL)
-    base_model = AutoModelForCausalLM.from_pretrained(
-        PRIMARY_MODEL,
-        device_map="auto",
-        dtype=compute_dtype,
-    )
-    MODEL_ID = PRIMARY_MODEL
-except Exception as exc:
-    print(f"[fallback] Pre-quantized load failed ({exc}); loading {FALLBACK_MODEL} in 4-bit NF4...")
-    tokenizer = AutoTokenizer.from_pretrained(FALLBACK_MODEL)
     bnb_cfg = BitsAndBytesConfig(
         load_in_4bit=True,
         bnb_4bit_quant_type="nf4",
@@ -120,16 +108,27 @@ except Exception as exc:
         bnb_4bit_use_double_quant=True,
     )
     base_model = AutoModelForCausalLM.from_pretrained(
+        PRIMARY_MODEL,
+        device_map={"": 0},
+        quantization_config=bnb_cfg,
+        torch_dtype=compute_dtype,
+        low_cpu_mem_usage=True,
+    )
+    base_model = prepare_model_for_kbit_training(base_model, use_gradient_checkpointing=True)
+    MODEL_ID = PRIMARY_MODEL
+except Exception as exc:
+    print(f"[fallback] {PRIMARY_MODEL} 4-bit failed ({exc}); loading verified {FALLBACK_MODEL} in BF16...")
+    torch.cuda.empty_cache()
+    tokenizer = AutoTokenizer.from_pretrained(FALLBACK_MODEL)
+    base_model = AutoModelForCausalLM.from_pretrained(
         FALLBACK_MODEL,
         device_map="auto",
-        quantization_config=bnb_cfg,
-        dtype=compute_dtype,
+        torch_dtype=compute_dtype,
     )
     MODEL_ID = FALLBACK_MODEL
 
 if tokenizer.pad_token is None:
     tokenizer.pad_token = tokenizer.eos_token
-base_model = prepare_model_for_kbit_training(base_model, use_gradient_checkpointing=True)
 print(f"Loaded {MODEL_ID} in {time.perf_counter() - t0:.1f}s | VRAM={torch.cuda.memory_allocated()/1e9:.2f} GB")
 
 
@@ -390,7 +389,10 @@ class FusedExpertResidualLoRA(nn.Module):
 
 # Inspect expert module layout and attach All-Expert QLoRA + Attention QLoRA
 has_linear_experts = any(
-    "experts." in n and n.endswith("gate_proj") and isinstance(m, nn.Linear)
+    "experts." in n and n.endswith("gate_proj") and isinstance(m, (nn.Linear,))
+    for n, m in base_model.named_modules()
+) or any(
+    "experts." in n and n.endswith("gate_proj") and "Linear4bit" in type(m).__name__
     for n, m in base_model.named_modules()
 )
 print(f"Expert module layout: {'linear_per_expert' if has_linear_experts else 'fused_3d_experts'}")
@@ -416,6 +418,9 @@ num_experts = int(getattr(model.config, "num_experts", getattr(model.config, "nu
 top_k = int(getattr(model.config, "num_experts_per_tok", 8))
 norm_topk_prob = bool(getattr(model.config, "norm_topk_prob", True))
 d_model_cfg = int(getattr(model.config, "hidden_size", 2048))
+NUM_PAGES = 8 if num_experts % 8 == 0 else (6 if num_experts % 6 == 0 else 4)
+K_TARGET = max(1, NUM_PAGES // 4) if NUM_PAGES == 8 else 2   # 2/8 (25%) or 2/6 (33%)
+K_WIDE = NUM_PAGES // 2                                      # 4/8 (50%) or 3/6 (50%)
 
 for l_idx, layer in enumerate(decoder_layers):
     mlp = getattr(layer, "mlp", None)
