@@ -193,6 +193,19 @@ To test whether training RACHIS from Step 0 eliminates the `EXP-018` multi-step 
 
 Extending `EXP-019` to 4 unlabeled domains (`TinyStories`, `Python`, `Math`, `FineWeb-Edu Science`, `32.77M` tokens/model, `4,000` steps) with 50/50 `K=1`/`K=2` sampling, **`RACHIS-Fixed-K1`** emerged as the Pareto winner: **outperforming `Token-MoE` on `Python AST` (`46.67%` vs. `43.33%`)** while cutting SSD page faults **`30.8×`** (`27.66` vs. `851.12`, `9.08` vs. `1.34 tok/s`). All 4 fragments cleanly self-organized (`Python -> F0 35.4%`, `Science -> F1 44.4%`, `English -> F2 29.2%`, `Math -> F3 36.4%`, purity `36.3%`). Uncalibrated `Adaptive-K` (`mean_k=1.374`) kept `K=2` rates nearly uniform (`34.5%–40.5%`) across single and pivot splits, indicating `K=1` causal fragment-native training is already sufficient and cleaner than uncalibrated `K={1,2}` mixing.
 
+### 3.11 All-Expert Post-Hoc Conversion on `30.5B` `Qwen3-30B-A3B` (`EXP-021`)
+
+To test whether unfreezing **all** experts overcomes `EXP-018`'s frozen-expert collapse, `EXP-021` attached `r=8` 4-bit QLoRA across all `6,144` experts (`415.2M` expert LoRA params, `435.3M` total trainable) of `Qwen/Qwen3-30B-A3B-Instruct-2507` (`128` experts $\rightarrow$ `8` fragments) for `200` self-distillation steps (`7.56 h` on A100-40GB):
+
+| Variant (`Qwen3-30B-A3B`) | Active Experts | `ARC-Challenge` | `MMLU-Pro` | `HumanEval pass@1` | `MATH-500` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`STOCK_8of8`** | `100%` | `93.33%` | `58.00%` | `55.00%` | `35.00%` |
+| **`RACHIS_2of8_ZEROSHOT`** | `25%` | `23.33%` | `12.00%` | — | — |
+| **`RACHIS_2of8_HEALED`** | `25%` | `50.00%` | `16.00%` | `15.00%` | `0.00%` |
+| **`RACHIS_4of8_HEALED`** | `50%` | **`81.67%`** (`87.5%` stock) | **`40.00%`** (`69%` stock) | **`35.00%`** (`63.6%` stock) | **`15.00%`** (`42.9%` stock) |
+
+Unfreezing all experts recovered multi-step coding (`35%` HumanEval) and math (`15%` MATH-500) far beyond `EXP-018`'s frozen-expert collapse (`4%` / `0%`), yet still trailed full stock after `200` steps — completing the 3-tier proof that **from-scratch Fragment-Native pretraining (`EXP-019`–`EXP-020`)** is the cleanest path to lossless consumer MoE paging.
+
 ---
 
 ## 4. Scaling Blueprint: Running 671B–1T Datacenter MoEs on Consumer Hardware

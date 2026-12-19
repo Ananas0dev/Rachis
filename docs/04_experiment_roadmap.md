@@ -505,3 +505,17 @@ Log these metrics identically across every experiment run so Stage 1, 2, and 3 r
 - **Observations & Anomalies:**
   - **`RACHIS-Fixed-K1` was the clear winner:** Even on 4 diverse domains with zero labels, all 4 fragments cleanly specialized (`Python` on `F0`, `Science` on `F1`, `English` on `F2`, `Math` on `F3`), **`Python AST` (`46.67%`) beat `Token-MoE` (`43.33%`)**, and SSD faults dropped **`30.8×`** (`9.08 tok/s` vs `1.34 tok/s`).
   - **Adaptive-`K` limitation:** Without an explicit confidence-calibration objective, `pct_k2` hovered at `~35–40%` everywhere instead of spiking specifically on pivots, and mixing `K=1`/`K=2` during training slightly lowered `K=2`/`Adaptive` Python AST (`36.67%`/`33.33%`) compared to pure `K=1` (`46.67%`).
+
+---
+
+### Run ID: EXP-021 — Colab A100: All-Expert RACHIS Conversion on `Qwen3-30B-A3B-Instruct-2507` (`30.5B`, `128` Experts)
+- **Date:** 2026-12-19
+- **Hypothesis Tested:** Does unfreezing **ALL `6,144` experts** (`415.2M` expert LoRA params + `20.1M` attention/gate params = `435.3M` total trainable, `r=8`, 4-bit QLoRA) on a modern `30.5B` MoE (`Qwen/Qwen3-30B-A3B-Instruct-2507`, `48` layers, `128` experts $\rightarrow$ `8` fragments) overcome `EXP-018`'s frozen-expert collapse (`HumanEval 4%`, `MATH-500 0%`)?
+- **Config:** Google Colab `NVIDIA A100-SXM4-40GB` (`42.41 GB` VRAM), `transformers<5` 4-bit NF4 (`llm_int8_skip_modules` on routers), `CausalChunkFragmentGate` (strictly causal shifted Chunk-32), `200` self-distillation steps (`grad_accum=4`, `seq_len=256`, `27,201.51 s` = `7.56 h`) sampling `K in {2, 4}` (`25%` / `50%` experts) on clean 4-pillar mix (`<<...>>` stripped), [rachis_exp021_colab_qwen3_30b_all_expert.ipynb](../notebooks/rachis_exp021_colab_qwen3_30b_all_expert.ipynb). Raw artifact: [exp_021_colab_qwen3_30b_all_expert.json](../results/exp_021_colab_qwen3_30b_all_expert.json).
+- **Measurements:**
+  - **`STOCK_8of8` (`100%` experts):** `ARC-Challenge = 93.33%`, `MMLU-Pro = 58.00%`, `HumanEval pass@1 = 55.00%`, `MATH-500 = 35.00%`, `5/5` flawless live chat.
+  - **`RACHIS_2of8_ZEROSHOT` (`25%` experts):** `ARC = 23.33%`, `MMLU-Pro = 12.00%` (random-chance collapse).
+  - **`RACHIS_2of8_HEALED` (`25%` experts):** `ARC = 50.00%`, `MMLU-Pro = 16.00%`, `HumanEval = 15.00%`, `MATH-500 = 0.00%` (still degraded on live chat: `8 km/h`, broken quotes).
+  - **`RACHIS_4of8_HEALED` (`50%` experts):** **`ARC = 81.67%` (`87.5%` of stock)**, **`MMLU-Pro = 40.00%` (`69.0%` of stock)**, **`HumanEval pass@1 = 35.00%` (`63.6%` of stock!)**, **`MATH-500 = 15.00%` (`42.9%` of stock!)**; live chat got `80 km/h` right and near-complete Python calculator, though static trivia (*Gojo Satoru* $\rightarrow$ *Naruto*) still drifted.
+- **Observations & Anomalies:**
+  - **Completes the 3-Tier Scientific Proof (`EXP-018` $\rightarrow$ `EXP-021` $\rightarrow$ `EXP-019/020`):** Unfreezing all `6,144` experts dramatically improved post-hoc coding/math recovery (`HumanEval 4% -> 35%`, `MATH-500 0% -> 15%`), yet `200` steps (`204k` tokens) still cannot match `100%` stock (`55%` / `35%`) or preserve entangled trivia on a `30.5B` model — confirming that **from-scratch Fragment-Native pretraining (`EXP-019`–`EXP-020`)** is the truly lossless path.

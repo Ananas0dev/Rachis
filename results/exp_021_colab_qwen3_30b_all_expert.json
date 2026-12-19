@@ -1,0 +1,169 @@
+{
+  "experiment": "EXP-021",
+  "title": "All-Expert RACHIS Conversion on Qwen3-30B-A3B-Instruct-2507 (4-bit QLoRA)",
+  "gpu_name": "NVIDIA A100-SXM4-40GB",
+  "vram_gb": 42.41,
+  "model_id": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "num_layers": 48,
+  "num_experts": 128,
+  "num_pages": 8,
+  "trainable_params": 435290496,
+  "expert_trainable_params": 415236096,
+  "heal_steps": 200,
+  "heal_time_s": 27201.51,
+  "results": {
+    "stock_8of8": {
+      "tag": "STOCK_8of8",
+      "k_pages": 8,
+      "pct_experts": 100.0,
+      "arc_acc_pct": 93.33,
+      "mmlu_pro_acc_pct": 58.0,
+      "generative": {
+        "humaneval_pass1_pct": 55.0,
+        "math500_acc_pct": 35.0
+      },
+      "live_chat": [
+        {
+          "id": "anime_fact",
+          "prompt": "Who is Gojo Satoru? Answer in 2 concise sentences.",
+          "reply": "Gojo Satoru is a powerful sorcerer and the main protagonist of the manga and anime *Jujutsu Kaisen*. He is known for his immense strength, the ability to nullify curses with his \"Limitless\" technique, and his charismatic, carefree personality.",
+          "tok_s": 1.6,
+          "switches_per_layer": 0.0
+        },
+        {
+          "id": "python_code",
+          "prompt": "Write a short Python function that implements a basic calculator (+, -, *, /) with division-by-zero handling.",
+          "reply": "```python\ndef basic_calculator(num1, num2, operator):\n    \"\"\"\n    Perform basic arithmetic operations with division-by-zero handling.\n    \n    Args:\n        num1 (float): First number\n        num2 (float): Second number\n        operator (str): Operation (+, -, *, /)\n    \n    Returns:\n        float or str: Result of the operation or error message\n    \n    Raises:\n        ValueError: If invalid operator is provided\n    \"\"\"\n    if operator == '+':\n        return num1 + num2\n    elif operator == '-':\n        return num1 - num2\n    elif operator == '*':\n        return num1 * num2\n    elif operator == '/",
+          "tok_s": 1.91,
+          "switches_per_layer": 0.0
+        },
+        {
+          "id": "arch_linux",
+          "prompt": "How do I update Arch Linux and install a package cleanly using pacman without partial-upgrade conflicts?",
+          "reply": "To update Arch Linux and install a package cleanly while avoiding partial-upgrade conflicts, follow these best practices:\n\n### 1. **Update the System First**\nAlways update your entire system before installing new packages:\n\n```bash\nsudo pacman -Syu\n```\n\n- `-S` = install/update packages\n- `-y` = refresh package databases\n- `-u` = upgrade all packages\n\nThis ensures all packages are at the latest version and prevents dependency conflicts.\n\n> \u26a0\ufe0f **Never** run `pacman -S <package>` without first running `pacman -Syu`, as this can lead to partial upgrades and broken dependencies.\n\n---\n\n### 2. **Install a Package",
+          "tok_s": 1.89,
+          "switches_per_layer": 0.0
+        },
+        {
+          "id": "ssd_systems",
+          "prompt": "Explain in 3 bullet points why loading AI experts in 32-word chapters is faster on an SSD than loading random experts per word.",
+          "reply": "- **Sequential Access Efficiency**: SSDs read data faster in sequential order, so loading 32-word chapters in sequence minimizes seek time and maximizes throughput.  \n- **Reduced Random I/O Overhead**: Random access per word causes frequent, inefficient disk seeks, while chapter-based loading reduces I/O operations significantly.  \n- **Better Cache Utilization**: Larger, contiguous chunks (like 32-word chapters) are more likely to be cached effectively, reducing repeated disk reads.",
+          "tok_s": 1.79,
+          "switches_per_layer": 0.0
+        },
+        {
+          "id": "math_word",
+          "prompt": "If a train travels 120 km in 1.5 hours, what is its average speed in km/h? Show the quick calculation.",
+          "reply": "To find the average speed, use the formula:\n\n$$\n\\text{Average speed} = \\frac{\\text{Total distance}}{\\text{Total time}}\n$$\n\nGiven:\n- Distance = 120 km\n- Time = 1.5 hours\n\n$$\n\\text{Average speed} = \\frac{120}{1.5} = 80 \\text{ km/h}\n$$\n\n**Quick calculation:**  \n$ 120 \\div 1.5 = 80 $\n\n\u2705 **Answer: 80 km/h**",
+          "tok_s": 1.87,
+          "switches_per_layer": 0.0
+        }
+      ]
+    },
+    "rachis_2of8_zeroshot": {
+      "tag": "RACHIS_2of8_ZEROSHOT",
+      "k_pages": 2,
+      "pct_experts": 25.0,
+      "arc_acc_pct": 23.33,
+      "mmlu_pro_acc_pct": 12.0,
+      "generative": {},
+      "live_chat": []
+    },
+    "rachis_2of8_healed": {
+      "tag": "RACHIS_2of8_HEALED",
+      "k_pages": 2,
+      "pct_experts": 25.0,
+      "arc_acc_pct": 50.0,
+      "mmlu_pro_acc_pct": 16.0,
+      "generative": {
+        "humaneval_pass1_pct": 15.0,
+        "math500_acc_pct": 0.0
+      },
+      "live_chat": [
+        {
+          "id": "anime_fact",
+          "prompt": "Who is Gojo Satoru? Answer in 2 concise sentences.",
+          "reply": "Gojo Satoru is a renownedardian and one of the world's most powerful leaders. He is the founder and CEO of the global company that is known as the \"Bigest\" in the world.",
+          "tok_s": 1.21,
+          "switches_per_layer": 0.65
+        },
+        {
+          "id": "python_code",
+          "prompt": "Write a short Python function that implements a basic calculator (+, -, *, /) with division-by-zero handling.",
+          "reply": "def basic_calculator(x, y, operation):\n    \"\"\"\n    A simple calculator function that performs basic arithmetic operations (+, -, *, /) with division-by-zero handling.\n    \n    Args:\n        x (int): The first operand.\n        y (int): The second operand.\n        operation (str): The operation to perform (+, -, *, /).\n    \n    Returns:\n        int or float: The result of the operation.\n    \n    Raises:\n        ValueError: If the operation is not valid.\n        ZeroError: If the second operand is zero (division by zero).\n    \"\"\"\n    if operation not in ['+', '-, '*, ' /']:\n        raise ValueError(f\"Invalid operation:",
+          "tok_s": 1.25,
+          "switches_per_layer": 0.56
+        },
+        {
+          "id": "arch_linux",
+          "prompt": "How do I update Arch Linux and install a package cleanly using pacman without partial-upgrade conflicts?",
+          "reply": "To update Arch Linux and install a package cleanly using pacman without partial-upgrade conflicts, here's a step-by-by-step guide:\n\n1. **Check your system's compatibility**  \n   - Ensure your Arch Linux system is running the latest version of Linux (e.g. 2020).  \n   - Verify that your `pacman` package is installed and upgraded to the latest version (e.g. 2020).  \n   - Run `pacman -v` to verify the version of `pacman` installed.\n\n2. **Update the system**  \n   - Run `pacman -u` to update the system and all packages.  \n   - Run",
+          "tok_s": 1.25,
+          "switches_per_layer": 0.44
+        },
+        {
+          "id": "ssd_systems",
+          "prompt": "Explain in 3 bullet points why loading AI experts in 32-word chapters is faster on an SSD than loading random experts per word.",
+          "reply": "1. AI experts are more efficient than random experts in processing and analyzing data, making faster on an SSD than random experts in 32-word chapters.  \n2. AI can process large datasets in real-time, unlike random experts who may struggle with complex data analysis.  \n3. AI's ability to learn and adapt quickly means it can keep pace with evolving topics, unlike experts who may lag behind new developments.",
+          "tok_s": 1.24,
+          "switches_per_layer": 0.65
+        },
+        {
+          "id": "math_word",
+          "prompt": "If a train travels 120 km in 1.5 hours, what is its average speed in km/h? Show the quick calculation.",
+          "reply": "We know that the distance is 120 km and the time is 1.5 hours. We are looking to find the average speed of the train.\n\n### Step 1: Convert time to hours\nWe are given time in hours, so we need to convert it to hours to get the speed in km/h.\n\n1.5 hours = 1.5 \u00d7 10 = 15 hours\n\n### Step 2: Calculate average speed\nAverage speed = distance / time\n\nAverage speed = 120 km / 15 hours\n\nAverage speed = 120 / 15 = 8 km/h\n\n### Final Answer:\n8 km/h",
+          "tok_s": 1.25,
+          "switches_per_layer": 0.67
+        }
+      ]
+    },
+    "rachis_4of8_healed": {
+      "tag": "RACHIS_4of8_HEALED",
+      "k_pages": 4,
+      "pct_experts": 50.0,
+      "arc_acc_pct": 81.67,
+      "mmlu_pro_acc_pct": 40.0,
+      "generative": {
+        "humaneval_pass1_pct": 35.0,
+        "math500_acc_pct": 15.0
+      },
+      "live_chat": [
+        {
+          "id": "anime_fact",
+          "prompt": "Who is Gojo Satoru? Answer in 2 concise sentences.",
+          "reply": "Gojo Satoru is a fictional character from the *Naruto* series, created by the Japanese manga artist and writer, Masakatsu. He is a powerful, mysterious and often antagonistic character who wields the ability to manipulate time and space.",
+          "tok_s": 1.2,
+          "switches_per_layer": 0.56
+        },
+        {
+          "id": "python_code",
+          "prompt": "Write a short Python function that implements a basic calculator (+, -, *, /) with division-by-zero handling.",
+          "reply": "def basic_calculator(op1, op2, operation):\n    if operation == '+:\n        return op1 + op2\n    elif operation == '-':\n        return op1 - op2\n    elif operation == '*':\n        return op1 * op2\n    elif operation == '/':\n        if op2 == 0:\n            raise ValueError(\"Division by zero is not allowed.\")\n        return op1 / op2\n    else:\n        raise ValueError(\"Invalid operation.\")",
+          "tok_s": 1.23,
+          "switches_per_layer": 0.92
+        },
+        {
+          "id": "arch_linux",
+          "prompt": "How do I update Arch Linux and install a package cleanly using pacman without partial-upgrade conflicts?",
+          "reply": "To update Arch Linux and install a package cleanly using `pacman` without partial-upgrade conflicts, follow these steps:\n\n### 1. Update the system to the latest version\n```bash\nsudo pacman -Suyu\n```\nThis command will update the entire system to the latest version, ensuring that all packages are updated and dependencies are resolved.\n\n### 2. Install a specific package cleanly\n```bash\nsudo pacman -S <package_name>\n```\nReplace `<package_name>` with the name of the package you want to install. This will install the package without any partial upgrades or dependency conflicts.\n\n### 3. Clean up unnecessary packages (optional)\n```bash\nsudo pacman -",
+          "tok_s": 1.25,
+          "switches_per_layer": 0.62
+        },
+        {
+          "id": "ssd_systems",
+          "prompt": "Explain in 3 bullet points why loading AI experts in 32-word chapters is faster on an SSD than loading random experts per word.",
+          "reply": "- SSDs are faster than traditional hard drives due to high-speed access, reducing the time for AI experts to be loaded.  \n- AI experts are often stored as large, dense datasets, which benefit significantly from SSDs' rapid read/write speeds.  \n- Random experts per word require more frequent, slower access to scattered data, making SSDs less effective for this pattern.",
+          "tok_s": 1.21,
+          "switches_per_layer": 0.71
+        },
+        {
+          "id": "math_word",
+          "prompt": "If a train travels 120 km in 1.5 hours, what is its average speed in km/h? Show the quick calculation.",
+          "reply": "To find the average speed, use the formula:\n\n**Average Speed = Total Distance \u00f7 Total Time**\n\nGiven:\n- Total Distance = 120 km\n- Total Time = 1.5 hours\n\nSo,\nAverage Speed = 120 km / 1.5 hours = 80 km/h\n\n**Answer: 80 km/h**",
+          "tok_s": 1.22,
+          "switches_per_layer": 0.38
+        }
+      ]
+    }
+  }
+}
