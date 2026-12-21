@@ -60,6 +60,12 @@ Zero category labels are ever fed to the model. From Step 0 of training, the 4 F
    - Trained `Token-MoE-141M`, `RACHIS-Fragment-MoE-141M`, and a tiny `Draft-Dense-32M` (`15.49M` params) from scratch on A100-40GB across 4 domains (`2,000` steps) and evaluated `16` multi-topic + single-domain prompts (`96` generated tokens, `gamma=8`).
    - Achieved **`100.0%` bit-exact token match** (`16/16` prompts, both `K=1` and `Adaptive-K`), **`120.48×` fewer swaps** (`1.12` fragment swaps vs `134.56` token-MoE expert swaps per 96 tokens), **`4.65` exact tokens verified per swap** (`3.65` draft + `1` free, `49.18%` acc), and **`-8.8%` faster raw A100 wall time** (`3264.0 -> 2977.1 ms`).
    - Physics projection for `549B Q4` (`16 × 17.16 GB` fragments, `12 GB VRAM + 32 GB RAM + 7 GB/s NVMe`): **`0.37 -> 3.31 tok/s` (`8.9×`, `94.6%` of the `3.50 tok/s` DDR5 RAM ceiling)**.
+6. **RACHIS v0.4 Full Upgrades (`rachis_v04_full_results.json`, `3,500` steps A100-40GB):**
+   - **1-Chunk-Ahead Lookahead Prefetch:** **`72.87%` Top-1** / **`89.31%` Top-2** (`10,752` held-out chunks), enabling async NVMe prefetching 32 tokens before the swap boundary.
+   - **Calibrated Normalized-Entropy `Adaptive-K` (`thresh=0.7476`):** `K=2` fires only **`25.68%`** on pure single-domain prompts vs **`38.03%`** (`+12.35` pts) on cross-domain pivots, improving PPL on every split (`65.05` vs `65.41` fixed `K=1`; closing the `Token-MoE` `61.47` gap to `+5.8%`).
+   - **Per-Fragment Quantization (`FP` Spine):** `Q4` routed fragments (`65.55` vs `65.41` FP, **`+0.21%` PPL — virtually lossless**); post-training `1.58-bit` ternary routed fragments (`70.50`, `+7.8%` PPL with zero QAT).
+   - **6-Env `549B` Hardware Matrix (`111.65×` swap reduction + `72.87%` lookahead):** `RACHIS 1.58-bit` (`3.39 GB` active fragment in VRAM `>= 6 GB`) projects **`11.64 tok/s`** (`4 GB` Laptop), **`61.95 tok/s`** (`6 GB`), **`69.39 tok/s`** (`8 GB`), **`96.76 tok/s`** (`12 GB` Gaming), **`193.52 tok/s`** (`24 GB`), and **`86.38 tok/s`** (`64 GB` Unified) vs `0.19–0.80 tok/s` for `Token-MoE Q4`.
+   - **Honest Draft-Model Finding:** `100.0%` bit-exact match (`16/16`) held for `SpineEagleDraftHead` (`3.15M`, 1-layer), **but** acceptance (`25.31%`, `1.88` tok/swap) trailed `v0.3.0`'s 4-layer `15.49M` draft model (`49.18%`, `3.65` tok/swap) — establishing the optimal hybrid pairing (`v0.4` Lookahead + Entropy `Adaptive-K` + Quantized Fragments + `v0.3` 4-layer draft).
 
 ---
 
@@ -70,11 +76,11 @@ Zero category labels are ever fed to the model. From Step 0 of training, the 4 F
 | [docs/rachis_3d_architecture.html](docs/rachis_3d_architecture.html) | Standalone offline 3D interactive architecture visualizer |
 | [docs/01_architecture_blueprint.md](docs/01_architecture_blueprint.md) | Full system topology, memory tiers, Crown Waiter, and JIT design |
 | [docs/02_prior_art_and_novelty.md](docs/02_prior_art_and_novelty.md) | Literature comparison (`Lory`, `Edge0`, `REAP`, `Stepped MoE`, `FlashMoE`, `Text-to-LoRA`) |
-| [docs/04_experiment_roadmap.md](docs/04_experiment_roadmap.md) | Complete lab log (`EXP-001` through `EXP-022` + `RACHIS-SwapSpec`) |
+| [docs/04_experiment_roadmap.md](docs/04_experiment_roadmap.md) | Complete lab log (`EXP-001` through `EXP-022` + `SwapSpec` + `v0.4`) |
 | [docs/05_paper_draft.md](docs/05_paper_draft.md) | Full research manuscript draft + `671B–1T` scaling blueprint |
-| [src/rachis/](src/rachis/) | Runtime (`crown`, `mmu`, `topic_graph`, `gguf_shredder`, `ollama_spine`, `hypernet`) |
-| [notebooks/](notebooks/) | Reproducible Colab A100 notebooks (`EXP-012`–`EXP-015`, `EXP-018`–`EXP-022`, `rachis_swap_speculation_colab.ipynb`) |
-| [results/](results/) | Raw JSON artifacts (`exp_001`–`exp_022`, `rachis_swap_speculation_results.json`) |
+| [src/rachis/](src/rachis/) | Runtime (`crown`, `mmu`, `topic_graph`, `gguf_shredder`, `ollama_spine`, `hypernet`, `v04_swap_engine`) |
+| [notebooks/](notebooks/) | Reproducible Colab notebooks (`EXP-012`–`EXP-022`, `rachis_swap_speculation_colab.ipynb`, `rachis_v04_colab_full_improvements.ipynb`) |
+| [results/](results/) | Raw JSON artifacts (`exp_001`–`exp_022`, `rachis_swap_speculation_results.json`, `rachis_v04_full_results.json`) |
 
 ---
 

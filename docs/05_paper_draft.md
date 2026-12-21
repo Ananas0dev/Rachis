@@ -225,6 +225,32 @@ To close the full RACHIS thesis end-to-end on mid-prompt multi-topic pivots (`Ma
 
 `RACHIS Adaptive-K` likewise preserved **`100.0%` bit-exact match (`16/16`)** with `1.49` swaps/`96` tok and `3.12` draft tokens accepted per swap. Unlike **Lory** (COLM 2024), which performs causal segment routing via *soft* parameter-space expert merging (requiring all weights in memory with no discrete paging), RACHIS trains **discrete** chunk-32 fragments with inner Top-2 so `75%` of experts remain asleep on SSD. Unlike inference-only speculative offloading systems (**SP-MoE**, **MoE-SpeQ**, **SpecMoEOff**, **AcceptMoE**, 2025–2026) operating on thrashing token-level MoEs, RACHIS eliminates `99%+` of swaps during pretraining (`120.48×` reduction) so swap-boundary speculation only needs to mask rare topic transitions.
 
+### 3.14 Hardware-General v0.4 Upgrades: Lookahead Prefetch, Entropy `Adaptive-K`, & Quantized Fragments (`rachis_v04_full_results.json`)
+
+Scaling to `3,500` steps (`NVIDIA A100-SXM4-40GB`, `bfloat16`, `16` prompts × `96` tokens, `gamma=8`) via the environment-agnostic engine ([v04_swap_engine.py](../src/rachis/v04_swap_engine.py)), three of four upgrades yielded clear gains while the 1-layer EAGLE draft revealed a clear capacity tradeoff:
+
+- **1-Chunk-Ahead Lookahead Prefetch (`10,752` held-out chunks):** **`Top-1 = 72.87%`**, **`Top-2 = 89.31%`** predicting chunk `m + 1`'s winning fragment from chunk `m - 1`'s summary (a full 32-token chunk ahead of the swap boundary).
+- **Calibrated Normalized-Entropy `Adaptive-K` (`thresh = 0.7476`):** Fired `K=2` on **`25.68%`** of pure single-domain chunks vs. **`38.03%`** (`+12.35` pts) of cross-domain pivot chunks — beating fixed `K=1` on every split.
+- **Per-Fragment Quantization (`FP` Spine, zero QAT):** `Q4` routed fragments (`65.55` vs. `65.41` FP, **`+0.21%` PPL**) were virtually lossless; post-training `1.58-bit` ternary fragments (`70.50`) incurred only `+7.8%` PPL before any quantization-aware training.
+- **Honest Draft-Head Comparison:** `100.0%` bit-exact match (`16/16`) held for `SpineEagleDraftHead` (`3.15M`, 1-layer, `final_distill_loss=128.415`), **but** acceptance (**`25.31%`**, `1.88` tok/swap) trailed `v0.3.0`'s deeper 4-layer `15.49M` draft model (**`49.18%`**, `3.65` tok/swap).
+
+| Variant (`3,500` steps, A100-40GB) | `eng` | `py` | `math` | `sci` | `pivot_mp` | `pivot_sp` | `mean_4dom` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`Token-MoE FP`** | `7.68` | `5.97` | `18.19` | `214.03` | `14.35` | `47.71` | **`61.47`** |
+| **`RACHIS K=1 FP`** | `8.39` | `6.31` | `19.49` | `227.44` | `15.23` | `51.33` | `65.41` |
+| **`RACHIS Adaptive FP`** | `8.34` | `6.28` | `19.42` | `226.15` | `15.10` | `50.78` | **`65.05`** (`+5.8%`) |
+| **`RACHIS K=1 Q4` (FP Spine)** | `8.41` | `6.32` | `19.54` | `227.95` | `15.26` | `51.44` | **`65.55`** (`+0.21%`) |
+| **`RACHIS K=1 1.58-bit` (no QAT)** | `9.79` | `7.07` | `21.30` | `243.84` | `16.46` | `54.33` | `70.50` (`+7.8%`) |
+
+| Environment (`549B` Physics Matrix, `111.65×` swap cut, `72.87%` lookahead) | `Token-MoE Q4` | `RACHIS Q4 + Spec` | `RACHIS 1.58-bit` (`3.39 GB`/frag) |
+| :--- | :--- | :--- | :--- |
+| `Laptop_4GB` (`1.58-bit` in RAM) | `0.19 tok/s` | `2.20 tok/s` | **`11.64 tok/s`** |
+| `Budget_6GB` (VRAM resident) | `0.26 tok/s` | `2.67 tok/s` | **`61.95 tok/s`** |
+| `Mainstream_8GB` (VRAM resident) | `0.37 tok/s` | `3.36 tok/s` | **`69.39 tok/s`** |
+| `Gaming_12GB` (VRAM resident) | `0.37 tok/s` | `3.36 tok/s` | **`96.76 tok/s`** |
+| `Workstation_24GB` (VRAM resident) | `0.80 tok/s` | `39.07 tok/s` | **`193.52 tok/s`** |
+| `Unified_64GB` (VRAM resident) | `0.40 tok/s` | `16.71 tok/s` | **`86.38 tok/s`** |
+
 ---
 
 ## 4. Scaling Blueprint: Running 671B–1T Datacenter MoEs on Consumer Hardware

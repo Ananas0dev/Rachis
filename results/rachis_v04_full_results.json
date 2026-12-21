@@ -1,0 +1,337 @@
+{
+  "summary": {
+    "experiment": "rachis_v04_full_improvements",
+    "runtime_env": {
+      "device": "cuda",
+      "device_name": "NVIDIA A100-SXM4-40GB",
+      "vram_gb": 42.41,
+      "amp_dtype": "bfloat16",
+      "recommended_batch_size": 32,
+      "recommended_train_steps": 3500,
+      "recommended_draft_steps": 500
+    },
+    "train_steps": 3500,
+    "bit_exact_k1_pct": 100.0,
+    "bit_exact_adaptive_pct": 100.0,
+    "avg_tok_moe_swaps_96": 123.02,
+    "avg_rachis_k1_swaps_96": 1.1,
+    "swap_reduction_x": 111.65,
+    "eagle_avg_accepted_per_swap": 1.88,
+    "eagle_acceptance_rate_pct": 25.31,
+    "eagle_meta": {
+      "draft_params_m": 3.15,
+      "steps": 500,
+      "train_sec": 80.1,
+      "final_distill_loss": 128.415
+    },
+    "lookahead_prefetch": {
+      "top1_pct": 72.87,
+      "top2_pct": 89.31,
+      "samples": 10752
+    },
+    "calibrated_entropy_thresh": 0.7476,
+    "adapt_k2_rate_single_pct": 25.68,
+    "adapt_k2_rate_pivot_pct": 38.03,
+    "val_ppl": {
+      "token_moe_fp": {
+        "eng": 7.68,
+        "py": 5.97,
+        "math": 18.19,
+        "sci": 214.03,
+        "pivot_math_py": 14.35,
+        "pivot_sci_py": 47.71,
+        "mean_4dom": 61.47
+      },
+      "rachis_k1_fp": {
+        "eng": 8.39,
+        "py": 6.31,
+        "math": 19.49,
+        "sci": 227.44,
+        "pivot_math_py": 15.23,
+        "pivot_sci_py": 51.33,
+        "mean_4dom": 65.41
+      },
+      "rachis_adaptive_fp": {
+        "eng": 8.34,
+        "py": 6.28,
+        "math": 19.42,
+        "sci": 226.15,
+        "pivot_math_py": 15.1,
+        "pivot_sci_py": 50.78,
+        "mean_4dom": 65.05
+      },
+      "rachis_k1_q4": {
+        "eng": 8.41,
+        "py": 6.32,
+        "math": 19.54,
+        "sci": 227.95,
+        "pivot_math_py": 15.26,
+        "pivot_sci_py": 51.44,
+        "mean_4dom": 65.55
+      },
+      "rachis_k1_ternary_158": {
+        "eng": 9.79,
+        "py": 7.07,
+        "math": 21.3,
+        "sci": 243.84,
+        "pivot_math_py": 16.46,
+        "pivot_sci_py": 54.33,
+        "mean_4dom": 70.5
+      }
+    },
+    "hardware_matrix_549b": [
+      {
+        "env": "Laptop_4GB",
+        "active_158_in_vram": false,
+        "token_moe_549b_q4_tok_s": 0.19,
+        "rachis_549b_q4_spec_tok_s": 2.2,
+        "rachis_549b_158bit_vram_tok_s": 11.64
+      },
+      {
+        "env": "Budget_6GB",
+        "active_158_in_vram": true,
+        "token_moe_549b_q4_tok_s": 0.26,
+        "rachis_549b_q4_spec_tok_s": 2.67,
+        "rachis_549b_158bit_vram_tok_s": 61.95
+      },
+      {
+        "env": "Mainstream_8GB",
+        "active_158_in_vram": true,
+        "token_moe_549b_q4_tok_s": 0.37,
+        "rachis_549b_q4_spec_tok_s": 3.36,
+        "rachis_549b_158bit_vram_tok_s": 69.39
+      },
+      {
+        "env": "Gaming_12GB",
+        "active_158_in_vram": true,
+        "token_moe_549b_q4_tok_s": 0.37,
+        "rachis_549b_q4_spec_tok_s": 3.36,
+        "rachis_549b_158bit_vram_tok_s": 96.76
+      },
+      {
+        "env": "Workstation_24GB",
+        "active_158_in_vram": true,
+        "token_moe_549b_q4_tok_s": 0.8,
+        "rachis_549b_q4_spec_tok_s": 39.07,
+        "rachis_549b_158bit_vram_tok_s": 193.52
+      },
+      {
+        "env": "Unified_64GB",
+        "active_158_in_vram": true,
+        "token_moe_549b_q4_tok_s": 0.4,
+        "rachis_549b_q4_spec_tok_s": 16.71,
+        "rachis_549b_158bit_vram_tok_s": 86.38
+      }
+    ]
+  },
+  "per_prompt": [
+    {
+      "name": "math_to_py_0",
+      "group": "Math->Python",
+      "tok_moe_exp_swaps": 97.5,
+      "k1_frag_swaps": 1.5,
+      "k1_eagle_acc_per_swap": 1.67,
+      "k1_eagle_acc_pct": 26.32,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 2.25,
+      "adapt_k2_rate_pct": 37.24,
+      "adapt_eagle_acc_per_swap": 1.0,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "math_to_py_1",
+      "group": "Math->Python",
+      "tok_moe_exp_swaps": 116.12,
+      "k1_frag_swaps": 1.38,
+      "k1_eagle_acc_per_swap": 1.0,
+      "k1_eagle_acc_pct": 12.5,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 2.12,
+      "adapt_k2_rate_pct": 45.83,
+      "adapt_eagle_acc_per_swap": 1.0,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "math_to_py_2",
+      "group": "Math->Python",
+      "tok_moe_exp_swaps": 129.38,
+      "k1_frag_swaps": 1.38,
+      "k1_eagle_acc_per_swap": 1.67,
+      "k1_eagle_acc_pct": 20.83,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 1.0,
+      "adapt_k2_rate_pct": 36.07,
+      "adapt_eagle_acc_per_swap": 0.0,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "math_to_py_3",
+      "group": "Math->Python",
+      "tok_moe_exp_swaps": 105.88,
+      "k1_frag_swaps": 1.25,
+      "k1_eagle_acc_per_swap": 3.0,
+      "k1_eagle_acc_pct": 39.13,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 1.62,
+      "adapt_k2_rate_pct": 26.82,
+      "adapt_eagle_acc_per_swap": 1.0,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "sci_to_py_0",
+      "group": "Sci->Python",
+      "tok_moe_exp_swaps": 112.25,
+      "k1_frag_swaps": 1.25,
+      "k1_eagle_acc_per_swap": 0.33,
+      "k1_eagle_acc_pct": 5.26,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 1.5,
+      "adapt_k2_rate_pct": 25.26,
+      "adapt_eagle_acc_per_swap": 2.67,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "sci_to_py_1",
+      "group": "Sci->Python",
+      "tok_moe_exp_swaps": 152.12,
+      "k1_frag_swaps": 1.75,
+      "k1_eagle_acc_per_swap": 5.67,
+      "k1_eagle_acc_pct": 70.83,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 2.5,
+      "adapt_k2_rate_pct": 58.33,
+      "adapt_eagle_acc_per_swap": 2.33,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "sci_to_py_2",
+      "group": "Sci->Python",
+      "tok_moe_exp_swaps": 103.12,
+      "k1_frag_swaps": 1.62,
+      "k1_eagle_acc_per_swap": 3.33,
+      "k1_eagle_acc_pct": 55.56,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 1.75,
+      "adapt_k2_rate_pct": 41.54,
+      "adapt_eagle_acc_per_swap": 2.0,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "sci_to_py_3",
+      "group": "Sci->Python",
+      "tok_moe_exp_swaps": 112.12,
+      "k1_frag_swaps": 1.0,
+      "k1_eagle_acc_per_swap": 1.67,
+      "k1_eagle_acc_pct": 20.83,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 1.38,
+      "adapt_k2_rate_pct": 32.68,
+      "adapt_eagle_acc_per_swap": 2.67,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "eng_to_math_0",
+      "group": "Eng->Math",
+      "tok_moe_exp_swaps": 132.12,
+      "k1_frag_swaps": 0.62,
+      "k1_eagle_acc_per_swap": 2.33,
+      "k1_eagle_acc_pct": 33.33,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 2.0,
+      "adapt_k2_rate_pct": 40.62,
+      "adapt_eagle_acc_per_swap": 0.33,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "eng_to_math_1",
+      "group": "Eng->Math",
+      "tok_moe_exp_swaps": 115.0,
+      "k1_frag_swaps": 1.5,
+      "k1_eagle_acc_per_swap": 1.0,
+      "k1_eagle_acc_pct": 13.04,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 1.75,
+      "adapt_k2_rate_pct": 26.82,
+      "adapt_eagle_acc_per_swap": 1.33,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "eng_to_math_2",
+      "group": "Eng->Math",
+      "tok_moe_exp_swaps": 142.25,
+      "k1_frag_swaps": 0.5,
+      "k1_eagle_acc_per_swap": 1.67,
+      "k1_eagle_acc_pct": 20.83,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 1.5,
+      "adapt_k2_rate_pct": 41.93,
+      "adapt_eagle_acc_per_swap": 0.67,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "eng_to_math_3",
+      "group": "Eng->Math",
+      "tok_moe_exp_swaps": 135.12,
+      "k1_frag_swaps": 0.62,
+      "k1_eagle_acc_per_swap": 2.33,
+      "k1_eagle_acc_pct": 30.43,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 1.88,
+      "adapt_k2_rate_pct": 43.23,
+      "adapt_eagle_acc_per_swap": 0.0,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "pure_eng",
+      "group": "Pure-Eng",
+      "tok_moe_exp_swaps": 141.0,
+      "k1_frag_swaps": 0.75,
+      "k1_eagle_acc_per_swap": 0.33,
+      "k1_eagle_acc_pct": 4.17,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 1.38,
+      "adapt_k2_rate_pct": 33.33,
+      "adapt_eagle_acc_per_swap": 1.33,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "pure_py",
+      "group": "Pure-Py",
+      "tok_moe_exp_swaps": 114.62,
+      "k1_frag_swaps": 0.38,
+      "k1_eagle_acc_per_swap": 1.67,
+      "k1_eagle_acc_pct": 22.73,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 1.25,
+      "adapt_k2_rate_pct": 20.18,
+      "adapt_eagle_acc_per_swap": 2.0,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "pure_math",
+      "group": "Pure-Math",
+      "tok_moe_exp_swaps": 130.12,
+      "k1_frag_swaps": 0.88,
+      "k1_eagle_acc_per_swap": 1.33,
+      "k1_eagle_acc_pct": 16.67,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 1.0,
+      "adapt_k2_rate_pct": 28.26,
+      "adapt_eagle_acc_per_swap": 0.67,
+      "adapt_bit_exact": true
+    },
+    {
+      "name": "pure_sci",
+      "group": "Pure-Sci",
+      "tok_moe_exp_swaps": 129.62,
+      "k1_frag_swaps": 1.25,
+      "k1_eagle_acc_per_swap": 1.0,
+      "k1_eagle_acc_pct": 12.5,
+      "k1_bit_exact": true,
+      "adapt_frag_swaps": 1.25,
+      "adapt_k2_rate_pct": 20.96,
+      "adapt_eagle_acc_per_swap": 1.67,
+      "adapt_bit_exact": true
+    }
+  ]
+}

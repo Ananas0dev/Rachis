@@ -563,3 +563,32 @@ Log these metrics identically across every experiment run so Stage 1, 2, and 3 r
 - **Observations & Anomalies:**
   - Closes the full end-to-end RACHIS proof loop: fragment-sticky pretraining eliminates 99%+ of swaps (`120.48×`), and speculative swap-hiding covers `4.65` exact tokens per rare swap with zero IQ loss (`100.0%` bit-exact).
   - Remaining speed bottleneck for `549B Q4` is no longer the NVMe SSD (`0.37 -> 3.31 tok/s`), but DDR5 RAM bandwidth (`17.16 GB` active fragment @ `60 GB/s = 3.50 tok/s` ceiling) — pointing directly to VRAM-sized active fragments (`4–6 GB` via 1.58-bit/Q2 or smaller active slice) for `30+ tok/s`.
+
+---
+
+### Run ID: RACHIS-v0.4 — Colab A100: Lookahead Prefetch, Calibrated Entropy Adaptive-K, Q4/1.58-bit Fragments & Spine EAGLE Draft
+- **Date:** 2026-12-21
+- **Hypothesis Tested:** Do all 4 post-`v0.3.0` upgrades together — (1) non-destructive `Q4`/`1.58-bit` routed-fragment quantization + 6-env hardware matrix, (2) Spine-attached 1-layer `SpineEagleDraftHead`, (3) strictly causal 1-chunk-ahead `lookahead_router` (`chunk m-1 -> chunk m+1`), and (4) calibrated normalized-entropy `Adaptive-K` — improve locality, pivot adaptivity, and projected consumer-PC speed while preserving `100.0%` bit-exact verification?
+- **Config:** Google Colab `NVIDIA A100-SXM4-40GB` (`42.41 GB` VRAM, `bfloat16`, `bs=32`), `3,500` backbone steps + `500` EAGLE distillation steps, `16` prompts × `96` new tokens (`gamma=8`), [v04_swap_engine.py](../src/rachis/v04_swap_engine.py), [rachis_v04_colab_full_improvements.ipynb](../notebooks/rachis_v04_colab_full_improvements.ipynb). Raw artifact: [rachis_v04_full_results.json](../results/rachis_v04_full_results.json).
+- **Measurements:**
+  - **1-Chunk-Ahead Lookahead Prefetch (`10,752` held-out chunks):** **`Top-1 = 72.87%`**, **`Top-2 = 89.31%`**.
+  - **Calibrated Normalized-Entropy `Adaptive-K` (`thresh = 0.7476`):** `K=2` rate = **`25.68%`** (pure single-domain) vs **`38.03%`** (cross-domain pivots, **`+12.35` pts**).
+  - **Validation PPL (`mean_4dom` / `pivot_math_py` / `pivot_sci_py`):**
+    - `Token-MoE FP`: **`61.47`** (`eng=7.68`, `py=5.97`, `math=18.19`, `sci=214.03`, `pivot_mp=14.35`, `pivot_sp=47.71`).
+    - `RACHIS K=1 FP`: **`65.41`** (`eng=8.39`, `py=6.31`, `math=19.49`, `sci=227.44`, `pivot_mp=15.23`, `pivot_sp=51.33`).
+    - `RACHIS Adaptive FP`: **`65.05`** (`eng=8.34`, `py=6.28`, `math=19.42`, `sci=226.15`, `pivot_mp=15.10`, `pivot_sp=50.78`) — beats fixed `K=1` on every split (`+5.8%` vs `Token-MoE`).
+    - `RACHIS K=1 Q4` (FP Spine): **`65.55`** (**`+0.21%`** vs FP — virtually lossless).
+    - `RACHIS K=1 1.58-bit Ternary` (FP Spine, zero QAT): **`70.50`** (`+7.8%` vs FP; `eng=9.79`, `py=7.07`, `math=21.30`, `sci=243.84`).
+  - **Swaps & Exact Verification (`16` prompts × `96` tokens):**
+    - `bit_exact_k1_pct = 100.0%`, `bit_exact_adaptive_pct = 100.0%`.
+    - `Token-MoE` swaps / 96 tok: `123.02` vs `RACHIS K=1`: **`1.10` (`111.65×` fewer)**.
+    - `SpineEagleDraftHead` (`3.15M` params, 1-layer, `80.1 s`, `final_distill_loss=128.415`): **`1.88` accepted tok/swap (`25.31%` acc)** — honest negative vs `v0.3.0`'s 4-layer `15.49M` draft (`3.65` tok/swap, `49.18%`).
+  - **6-Environment `549B` Hardware Matrix (`tok/s`):**
+    - `Laptop_4GB` (1.58-bit in RAM): `Token-MoE Q4 = 0.19` | `RACHIS Q4 = 2.20` | **`RACHIS 1.58-bit = 11.64`**
+    - `Budget_6GB` (1.58-bit in VRAM): `0.26` | `2.67` | **`61.95`**
+    - `Mainstream_8GB` (1.58-bit in VRAM): `0.37` | `3.36` | **`69.39`**
+    - `Gaming_12GB` (1.58-bit in VRAM): `0.37` | `3.36` | **`96.76`**
+    - `Workstation_24GB` (1.58-bit in VRAM): `0.80` | `39.07` | **`193.52`**
+    - `Unified_64GB` (1.58-bit in VRAM): `0.40` | `16.71` | **`86.38`**
+- **Observations & Anomalies:**
+  - **Optimal Hybrid Architecture Identified:** Combining `v0.4` Lookahead Prefetch (`89.31%` Top-2) + Calibrated Entropy `Adaptive-K` (`25.68%` single vs `38.03%` pivot) + `Q4`/`1.58-bit` VRAM-sized fragments with **`v0.3.0`'s deeper 4-layer `15.49M` draft model** (`49.18%` vs `25.31%` for 1-layer `3.15M` EAGLE) yields the strongest RACHIS stack.
