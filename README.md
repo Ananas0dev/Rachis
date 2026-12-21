@@ -1,71 +1,91 @@
 # RACHIS: Routing-Aware Coarse Hierarchical Intelligent Spine
 
-> **Etymology:** Named after the Greek *rhákhis* ("spine / backbone"), the central fibrous core of an *Ananas* (pineapple) around which modular fruitlets assemble — mirroring a **pinned Reasoning Spine** in GPU VRAM surrounded by **swappable Fragments** in RAM and NVMe SSD.
+> **Etymology:** Named after the Greek *rhákhis* ("spine / backbone"), the central core of an *Ananas* (pineapple) around which modular fruitlets assemble — mirroring a **pinned Reasoning Spine** in GPU VRAM surrounded by **swappable Fragments** in RAM and NVMe SSD.
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 ---
 
-## Why RACHIS Exists (The Problem in 10 Seconds)
+## How RACHIS v0.4 Works (In 10 Seconds)
 
-- **Big MoE models (100B–671B)** are smart, **but** every single word pings random experts scattered across SSD $\rightarrow$ **`0.2–1.3 tok/s`** lag on consumer PCs.
-- **Small dense models (1B–4B)** fit in 4 GB VRAM and run fast, **but** lack broad knowledge.
-- **RACHIS** keeps the **Spine** (`Attention + Shared Expert`) pinned in GPU VRAM, and organizes all routed experts into coarse **Fragments (`F0, F1, F2, F3...`)** swapped only at **32-token chapter boundaries**.
+- **Normal big MoEs (100B–671B)** ping random experts scattered across SSD on **every single word** → lags at **`0.2–0.8 tok/s`** on consumer PCs.
+- **RACHIS v0.4** keeps the **Spine** (`Attention + Shared Expert`) pinned in GPU VRAM, stays inside **1 active Fragment** for a whole 32-token chapter, silently **prefetches the next fragment 32 tokens early**, scales to **`K=2`** only on topic pivots, and bridges rare swaps with **exact speculative verification** (`100%` identical answers).
 
----
-
-## How RACHIS Works (Interactive 3D + Visual Diagram)
-
-> **Interactive 3D Model:** Open [docs/rachis_3d_architecture.html](docs/rachis_3d_architecture.html) in any browser (works 100% offline — drag to rotate 3D, scroll to zoom, toggle **RACHIS Fragment** vs. **Standard Token-MoE**). *(GitHub READMEs block interactive `<script>` tags, so the diagram below summarizes the live 3D layout.)*
+> **Interactive Visual Guide (Zero Install):** Open [docs/rachis_3d_architecture.html](docs/rachis_3d_architecture.html) in any browser — 100% offline live animated pipeline (`Token-MoE` vs. `RACHIS v0.4`), **Trigger Topic Pivot** button, real RTX 4070 Super benchmark, and interactive 6-PC hardware selector.
 
 ```mermaid
 flowchart LR
-    subgraph L3["L3: NVMe SSD (Cold Storage — 50–75% Sleeping)"]
-        F1["F1: Science (44.4%)"]
-        F3["F3: Math (36.4%)"]
+    subgraph L3["L3: NVMe SSD (75%+ Sleeping)"]
+        F1["F1: Science"]
+        F2["F2: English"]
+        F3["F3: Math"]
     end
 
-    subgraph L2["L2: System RAM (Warm Cache)"]
-        F2["F2: English (29.2%)"]
+    subgraph L2["L2: System RAM (Async DMA Ring)"]
+        LA["1-Chunk Lookahead Prefetch\n(72.9% Top-1 · 89.3% Top-2)"]
+        ENT["Calibrated Entropy Adaptive-K\n(25.7% single vs 38.0% pivot)"]
     end
 
-    subgraph L1["L1: GPU VRAM (Fast Compute — Zero SSD Reads)"]
-        SPINE["Pinned RACHIS SPINE\n(Attention + Shared Expert)"]
-        F0["Mounted Fragment: F0 Python (35.4%)\n(4 Experts -> Inner Top-2)"]
+    subgraph L1["L1: GPU VRAM (Fast Compute)"]
+        SPINE["Pinned RACHIS SPINE\n(Attn + Shared Expert + Spec Draft)"]
+        F0["Active Fragment: F0 Python\n(Q4 +0.21% PPL · 111.7× fewer swaps)"]
         SPINE <-->|"Chunk-32 Causal Gate"| F0
     end
 
-    F2 -.->|"Fast PCIe Swap on Topic Pivot"| F0
-    F1 -.->|"Async Prefetch"| F2
+    F1 -.->|"Prefetched 32 tok early"| LA
+    LA -.->|"Async PCIe DMA (24.54 GB/s)"| F0
+    ENT -->|"K=2 boost on pivot"| F0
 ```
-
-**Why `F0 / F1 / F2 / F3` don't need manual categories (`EXP-020`):**
-Zero category labels are ever fed to the model. From Step 0 of training, the 4 Fragments self-organize in hidden space (`Python -> F0 35.4%`, `Science -> F1 44.4%`, `English -> F2 29.2%`, `Math -> F3 36.4%`), while the always-on **Shared Spine** handles universal grammar, reasoning, and cross-topic bridges.
 
 ---
 
-## Key Empirical Findings
+## Real PC Hardware Proof (`16.0 GiB` Uncached NVMe → `RTX 4070 SUPER`)
 
-1. **Frozen post-hoc slicing/capping breaks multi-step code & math (`EXP-017`–`EXP-018`):**
-   - Static GGUF slicing (`GLM-4.7-Flash` `64 -> 16`) boosted speed `22.6×` (`2.71 -> 61.25 tok/s`), **but** collapsed into gibberish.
-   - Spine-Healing LoRA over frozen experts (`EXP-018`, `14.3B` `Qwen1.5-MoE`) hit **`70.0%` `ARC-Challenge` (`100%` of stock)** while **`HumanEval` collapsed `44% -> 4%`** and **`MATH-500` collapsed `24% -> 0%`** (*The MC-vs-Generative Mirage*).
-2. **All-expert post-hoc QLoRA helps, but still trails stock (`EXP-021`):**
-   - Unfreezing all `6,144` experts (`415M` expert LoRA) on `30.5B` `Qwen3-30B-A3B` recovered **`81.67%` `ARC`** (`87.5%` stock), **`35%` `HumanEval`** (`63.6%` stock), and **`15%` `MATH-500`** at `50%` active experts (`4/8`), proving expert reorganization works — yet `200` steps still trails `100%` stock (`93.3% / 55% / 35%`).
-3. **Training Fragment-Native from Step 0 solves it cleanly (`EXP-019`–`EXP-020`):**
-   - Trained from scratch on real BPE text (`TinyStories` + `Python` + `Math` + `FineWeb-Edu`), **RACHIS (`K=1/4`)** kept **`95%` (`63.33%` vs `66.67%`, `EXP-019`)** and **beat `Token-MoE` (`46.67%` vs `43.33%`, `EXP-020`)** on held-out Python `ast.parse` code validity — while cutting SSD page faults **`25.8×–30.8×`** and projecting **`5.8×–6.8×`** faster 100 GB NVMe streaming (`9.08` vs `1.34 tok/s`).
-4. **Zero-loss (`100%` IQ) `2–40 GB` VRAM scaling law (`EXP-022`):**
-   - On unmodified `Qwen3-30B-A3B`, **Co-Activation Graph clustering** reached **`88.71%` Top-4 page capture** (`+20.26` pts over random), a 2-layer ridge lookahead probe hit **`Recall@16 = 93.05%`**, and **`12 GB` VRAM hit `95.8%` L1 residency** (`93.06 tok/s`, `248.98 tok/s` w/ MTP).
-   - Scaled to **`768B` (`4-bit 384 GB`, `32 GB` RAM)**, `78.6%` SSD misses still physically cap throughput at **`0.29–0.38 tok/s`** (`4.36–4.62 tok/s` at `2-bit + MTP 3×` on `64 GB` RAM).
-5. **End-to-End Lossless Speculative Swap-Hiding (`rachis_swap_speculation_colab`):**
-   - Trained `Token-MoE-141M`, `RACHIS-Fragment-MoE-141M`, and a tiny `Draft-Dense-32M` (`15.49M` params) from scratch on A100-40GB across 4 domains (`2,000` steps) and evaluated `16` multi-topic + single-domain prompts (`96` generated tokens, `gamma=8`).
-   - Achieved **`100.0%` bit-exact token match** (`16/16` prompts, both `K=1` and `Adaptive-K`), **`120.48×` fewer swaps** (`1.12` fragment swaps vs `134.56` token-MoE expert swaps per 96 tokens), **`4.65` exact tokens verified per swap** (`3.65` draft + `1` free, `49.18%` acc), and **`-8.8%` faster raw A100 wall time** (`3264.0 -> 2977.1 ms`).
-   - Physics projection for `549B Q4` (`16 × 17.16 GB` fragments, `12 GB VRAM + 32 GB RAM + 7 GB/s NVMe`): **`0.37 -> 3.31 tok/s` (`8.9×`, `94.6%` of the `3.50 tok/s` DDR5 RAM ceiling)**.
-6. **RACHIS v0.4 Full Upgrades (`rachis_v04_full_results.json`, `3,500` steps A100-40GB):**
-   - **1-Chunk-Ahead Lookahead Prefetch:** **`72.87%` Top-1** / **`89.31%` Top-2** (`10,752` held-out chunks), enabling async NVMe prefetching 32 tokens before the swap boundary.
-   - **Calibrated Normalized-Entropy `Adaptive-K` (`thresh=0.7476`):** `K=2` fires only **`25.68%`** on pure single-domain prompts vs **`38.03%`** (`+12.35` pts) on cross-domain pivots, improving PPL on every split (`65.05` vs `65.41` fixed `K=1`; closing the `Token-MoE` `61.47` gap to `+5.8%`).
-   - **Per-Fragment Quantization (`FP` Spine):** `Q4` routed fragments (`65.55` vs `65.41` FP, **`+0.21%` PPL — virtually lossless**); post-training `1.58-bit` ternary routed fragments (`70.50`, `+7.8%` PPL with zero QAT).
-   - **6-Env `549B` Hardware Matrix (`111.65×` swap reduction + `72.87%` lookahead):** `RACHIS 1.58-bit` (`3.39 GB` active fragment in VRAM `>= 6 GB`) projects **`11.64 tok/s`** (`4 GB` Laptop), **`61.95 tok/s`** (`6 GB`), **`69.39 tok/s`** (`8 GB`), **`96.76 tok/s`** (`12 GB` Gaming), **`193.52 tok/s`** (`24 GB`), and **`86.38 tok/s`** (`64 GB` Unified) vs `0.19–0.80 tok/s` for `Token-MoE Q4`.
-   - **Honest Draft-Model Finding:** `100.0%` bit-exact match (`16/16`) held for `SpineEagleDraftHead` (`3.15M`, 1-layer), **but** acceptance (`25.31%`, `1.88` tok/swap) trailed `v0.3.0`'s 4-layer `15.49M` draft model (`49.18%`, `3.65` tok/swap) — establishing the optimal hybrid pairing (`v0.4` Lookahead + Entropy `Adaptive-K` + Quantized Fragments + `v0.3` 4-layer draft).
+Measured directly on this consumer PC (`G:` NVMe SSD with Windows cache bypassed via `FILE_FLAG_NO_BUFFERING`, streaming a **`16.0 GiB`** file into **`2.19 GB` peak VRAM** on an `NVIDIA GeForce RTX 4070 SUPER 12.88 GB` — temp file auto-deleted):
+
+| Mode ([bench_real_nvme_vram_pager.py](scripts/bench_real_nvme_vram_pager.py)) | Real Measured Speed | Speedup vs. `Token-MoE` |
+| :--- | :--- | :--- |
+| **`Token-MoE`** (`128 MiB/tok` scattered uncached NVMe, `32` tok) | **`23.26 tok/s`** | `1.00×` |
+| **`RACHIS K=1`** (`1.0 GiB` contiguous sync swap, `96` tok) | **`251.22 tok/s`** | **`10.80×`** |
+| **`RACHIS v0.4`** (`1.0 GiB` async 1-chunk-ahead prefetch, `96` tok) | **`260.49 tok/s`** | **`11.20×`** |
+
+*Raw measured hardware ceilings: NVMe seq read **`2.43 GB/s`**, NVMe seq write **`4.80 GB/s`**, PCIe Gen4 H2D pinned DMA **`24.54 GB/s`**. Source: [results/rachis_real_pc_nvme_vram_bench.json](results/rachis_real_pc_nvme_vram_bench.json). (Honest note: the lightweight GPU proxy matmul ran in ~16 ms/chunk, overlapping `15.2 ms [4.5%]` of the `334.8 ms` cold swap; heavier real LLM chunks hide a larger share.)*
+
+---
+
+## 6-Environment `549B` Hardware Matrix (`v0.4.0` Physics Projection)
+
+Built from our A100-40GB verified **`111.65×` swap reduction**, **`72.87%` Top-1 / `89.31%` Top-2 lookahead prefetch**, and **`100.0%` bit-exact speculative verification**:
+
+| PC Environment | Stock `Token-MoE Q4` | `RACHIS Q4 + Spec` (`+0.21%` PPL) | `RACHIS 1.58-bit` (`3.39 GB`/frag) |
+| :--- | :--- | :--- | :--- |
+| **`Laptop_4GB`** (`1.58-bit` in RAM) | `0.19 tok/s` | `2.20 tok/s` | **`11.64 tok/s`** |
+| **`Budget_6GB`** (VRAM resident) | `0.26 tok/s` | `2.67 tok/s` | **`61.95 tok/s`** |
+| **`Mainstream_8GB`** (VRAM resident) | `0.37 tok/s` | `3.36 tok/s` | **`69.39 tok/s`** |
+| **`Gaming_12GB`** (VRAM resident) | `0.37 tok/s` | `3.36 tok/s` | **`96.76 tok/s`** |
+| **`Workstation_24GB`** (VRAM resident) | `0.80 tok/s` | `39.07 tok/s` | **`193.52 tok/s`** |
+| **`Unified_64GB`** (VRAM resident) | `0.40 tok/s` | `16.71 tok/s` | **`86.38 tok/s`** |
+
+*(Honest scope: `549B` numbers are physics projections pending native C++/CUDA NVMe pager and `1.58-bit` QAT training; post-training `1.58-bit` without QAT currently adds `+7.8%` PPL.)*
+
+---
+
+## Key Empirical Findings (Complete Research Arc)
+
+1. **Post-hoc slicing/capping breaks multi-step coding & math (`EXP-017`, `EXP-018`, `EXP-021`):**
+   - Frozen-expert LoRA (`EXP-018`, `Qwen1.5-MoE`): `ARC 70.0%`, **but** `HumanEval 44% → 4%`, `MATH-500 24% → 0%`.
+   - Unfreezing all `6,144` experts (`EXP-021`, `Qwen3-30B-A3B`, `7.56 h` A100): recovered `HumanEval 35%` & `MATH-500 15%`, yet still trailed stock (`55% / 35%`).
+2. **From-scratch Fragment-Native pretraining solves it (`EXP-019`, `EXP-020`):**
+   - Unlabeled 4-domain self-organization (`Python → F0`, `Science → F1`, `English → F2`, `Math → F3`), beating `Token-MoE` on Python AST (`46.67%` vs `43.33%`, `EXP-020`) with `25.8×–30.8×` fewer SSD faults.
+3. **End-to-End Lossless Speculative Swap-Hiding (`rachis_swap_speculation_results.json`):**
+   - **`100.0%` bit-exact match (`16/16` prompts)**, **`120.48×` fewer swaps** (`134.56 → 1.12`), **`4.65` exact tokens covered/swap** (`49.18%` acc with 4-layer `15.49M` draft), **`-8.8%` faster A100 wall time**.
+4. **RACHIS v0.4 Full Upgrades (`rachis_v04_full_results.json`, `3,500` steps A100-40GB):**
+   - **Lookahead Prefetch:** **`72.87%` Top-1 / `89.31%` Top-2** (`10,752` held-out chunks).
+   - **Calibrated Entropy `Adaptive-K` (`0.7476`):** **`25.68%`** `K=2` on pure single-domain vs **`38.03%`** on pivots (**`+12.35` pts**), beating `K=1` on every split (`65.05` vs `65.41`; `+5.8%` vs `Token-MoE` `61.47`).
+   - **Fragment Quantization (`FP` Spine):** `Q4` = **`65.55` (`+0.21%` PPL)**; post-training `1.58-bit` ternary = `70.50` (`+7.8%`).
+   - **Draft Comparison:** 1-layer `3.15M` Spine EAGLE head (`25.31%` acc) trailed `v0.3.0`'s 4-layer `15.49M` draft (`49.18%` acc).
+5. **Real PC `16.0 GiB` Uncached NVMe-to-VRAM Benchmark (`rachis_real_pc_nvme_vram_bench.json`):**
+   - **`23.26 tok/s`** (`Token-MoE`) → **`251.22 tok/s`** (`RACHIS K=1`) → **`260.49 tok/s`** (`RACHIS v0.4` async prefetch, **`11.20×`** faster) on `RTX 4070 SUPER` (`2.19 GB` peak VRAM).
 
 ---
 
@@ -73,24 +93,13 @@ Zero category labels are ever fed to the model. From Step 0 of training, the 4 F
 
 | Folder / File | Purpose |
 | :--- | :--- |
-| [docs/rachis_3d_architecture.html](docs/rachis_3d_architecture.html) | Standalone offline 3D interactive architecture visualizer |
-| [docs/01_architecture_blueprint.md](docs/01_architecture_blueprint.md) | Full system topology, memory tiers, Crown Waiter, and JIT design |
-| [docs/02_prior_art_and_novelty.md](docs/02_prior_art_and_novelty.md) | Literature comparison (`Lory`, `Edge0`, `REAP`, `Stepped MoE`, `FlashMoE`, `Text-to-LoRA`) |
-| [docs/04_experiment_roadmap.md](docs/04_experiment_roadmap.md) | Complete lab log (`EXP-001` through `EXP-022` + `SwapSpec` + `v0.4`) |
-| [docs/05_paper_draft.md](docs/05_paper_draft.md) | Full research manuscript draft + `671B–1T` scaling blueprint |
-| [src/rachis/](src/rachis/) | Runtime (`crown`, `mmu`, `topic_graph`, `gguf_shredder`, `ollama_spine`, `hypernet`, `v04_swap_engine`) |
-| [notebooks/](notebooks/) | Reproducible Colab notebooks (`EXP-012`–`EXP-022`, `rachis_swap_speculation_colab.ipynb`, `rachis_v04_colab_full_improvements.ipynb`) |
-| [results/](results/) | Raw JSON artifacts (`exp_001`–`exp_022`, `rachis_swap_speculation_results.json`, `rachis_v04_full_results.json`) |
-
----
-
-## Run the Local CLI Prototype (`RTX 4070 Super` / Consumer PC)
-
-```powershell
-E:\Anaconda_all\NAnaconda\envs\gpu_env\python.exe g:\AItmp\scripts\chat_rachis.py --user ananas --vram-gb 12
-```
-
-Commands inside chat: `/vram <gb>`, `/graph`, `/deep <prompt>`, `/jit <id> | <topic>`, `/skills`, `/switch <user>`, `/interview`.
+| [docs/rachis_3d_architecture.html](docs/rachis_3d_architecture.html) | Interactive offline visual guide + live pipeline simulator (`v0.4`) |
+| [scripts/bench_real_nvme_vram_pager.py](scripts/bench_real_nvme_vram_pager.py) | Real `16.0 GiB` uncached NVMe-to-VRAM Windows benchmark |
+| [src/rachis/v04_swap_engine.py](src/rachis/v04_swap_engine.py) | Hardware-general PyTorch engine (auto-detects A100/L4/T4/RTX/MPS/CPU) |
+| [notebooks/rachis_v04_colab_full_improvements.ipynb](notebooks/rachis_v04_colab_full_improvements.ipynb) | Self-contained `v0.4.0` Colab notebook |
+| [docs/04_experiment_roadmap.md](docs/04_experiment_roadmap.md) | Complete lab log (`EXP-001` through `v0.4`) |
+| [docs/05_paper_draft.md](docs/05_paper_draft.md) | Full research manuscript draft |
+| [results/](results/) | Verified JSON artifacts (`exp_001`–`exp_022`, `rachis_swap_speculation_results.json`, `rachis_v04_full_results.json`, `rachis_real_pc_nvme_vram_bench.json`) |
 
 ---
 

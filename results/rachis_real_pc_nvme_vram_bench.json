@@ -1,0 +1,46 @@
+{
+  "experiment": "rachis_real_pc_nvme_vram_bench",
+  "hardware": {
+    "gpu_name": "NVIDIA GeForce RTX 4070 SUPER",
+    "vram_total_gb": 12.88,
+    "peak_vram_used_mb": 2192.1,
+    "file_size_gib": 16,
+    "fragment_size_gib": 1.0,
+    "direct_io_no_buffering": true,
+    "drive": "G:"
+  },
+  "raw_bandwidth": {
+    "nvme_seq_write_gb_s": 4.8,
+    "nvme_seq_read_gb_s": 2.43,
+    "pcie_h2d_dma_gb_s": 24.54,
+    "gpu_only_vram_tok_s": 1998.2
+  },
+  "end_to_end_results": {
+    "token_moe_scattered": {
+      "tokens_run": 32,
+      "bytes_read_per_tok_mib": 128,
+      "elapsed_s": 1.376,
+      "tok_s": 23.26
+    },
+    "rachis_k1_sync_swap": {
+      "tokens_run": 96,
+      "swaps": 1,
+      "swap_bytes_gib": 1.0,
+      "elapsed_s": 0.382,
+      "tok_s": 251.22,
+      "speedup_vs_token_moe_x": 10.8
+    },
+    "rachis_v04_async_prefetch": {
+      "tokens_run": 96,
+      "swaps": 1,
+      "swap_bytes_gib": 1.0,
+      "elapsed_s": 0.369,
+      "tok_s": 260.49,
+      "speedup_vs_token_moe_x": 11.2,
+      "bg_swap_total_ms": 334.8,
+      "stall_wait_ms": 319.6,
+      "hidden_swap_ms": 15.2,
+      "hidden_swap_pct": 4.5
+    }
+  }
+}
