@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use RACHIS or its experimental framework in your research, please cite it using the metadata below."
 title: "RACHIS: Routing-Aware Coarse Hierarchical Intelligent Spine"
 type: software
-version: "0.1.0"
-date-released: "2026-12-18"
+version: "0.2.0"
+date-released: "2026-12-21"
 license: Apache-2.0
 authors:
   - family-names: "Gazzaz"

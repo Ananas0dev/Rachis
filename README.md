@@ -44,7 +44,7 @@ Zero category labels are ever fed to the model. From Step 0 of training, the 4 F
 
 ---
 
-## Key Empirical Findings (`EXP-001` through `EXP-021`)
+## Key Empirical Findings (`EXP-001` through `EXP-022`)
 
 1. **Frozen post-hoc slicing/capping breaks multi-step code & math (`EXP-017`–`EXP-018`):**
    - Static GGUF slicing (`GLM-4.7-Flash` `64 -> 16`) boosted speed `22.6×` (`2.71 -> 61.25 tok/s`), **but** collapsed into gibberish.
@@ -53,6 +53,9 @@ Zero category labels are ever fed to the model. From Step 0 of training, the 4 F
    - Unfreezing all `6,144` experts (`415M` expert LoRA) on `30.5B` `Qwen3-30B-A3B` recovered **`81.67%` `ARC`** (`87.5%` stock), **`35%` `HumanEval`** (`63.6%` stock), and **`15%` `MATH-500`** at `50%` active experts (`4/8`), proving expert reorganization works — yet `200` steps still trails `100%` stock (`93.3% / 55% / 35%`).
 3. **Training Fragment-Native from Step 0 solves it cleanly (`EXP-019`–`EXP-020`):**
    - Trained from scratch on real BPE text (`TinyStories` + `Python` + `Math` + `FineWeb-Edu`), **RACHIS (`K=1/4`)** kept **`95%` (`63.33%` vs `66.67%`, `EXP-019`)** and **beat `Token-MoE` (`46.67%` vs `43.33%`, `EXP-020`)** on held-out Python `ast.parse` code validity — while cutting SSD page faults **`25.8×–30.8×`** and projecting **`5.8×–6.8×`** faster 100 GB NVMe streaming (`9.08` vs `1.34 tok/s`).
+4. **Zero-loss (`100%` IQ) `2–40 GB` VRAM scaling law (`EXP-022`):**
+   - On unmodified `Qwen3-30B-A3B`, **Co-Activation Graph clustering** reached **`88.71%` Top-4 page capture** (`+20.26` pts over random), a 2-layer ridge lookahead probe hit **`Recall@16 = 93.05%`**, and **`12 GB` VRAM hit `95.8%` L1 residency** (`93.06 tok/s`, `248.98 tok/s` w/ MTP).
+   - Scaled to **`768B` (`4-bit 384 GB`, `32 GB` RAM)**, `78.6%` SSD misses still physically cap throughput at **`0.29–0.38 tok/s`** (`4.36–4.62 tok/s` at `2-bit + MTP 3×` on `64 GB` RAM).
 
 ---
 

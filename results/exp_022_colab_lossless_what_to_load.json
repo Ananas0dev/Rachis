@@ -1,0 +1,202 @@
+{
+  "experiment": "EXP-022",
+  "title": "Zero-Loss (100% Exact IQ) Co-Activation Graph Clustering, Zipf Hot-Pin & 2-Layer Lookahead Prefetch Across 2-40 GB VRAM",
+  "gpu_name": "NVIDIA L4",
+  "vram_gb": 23.66,
+  "model_id": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "num_moe_layers": 48,
+  "num_experts": 128,
+  "top_k": 8,
+  "num_pages": 8,
+  "iq_retention_pct": 100.0,
+  "zipf_skew": {
+    "top_10pct_experts_capture_pct": 30.45,
+    "top_20pct_experts_capture_pct": 48.2,
+    "top_30pct_experts_capture_pct": 61.14,
+    "top_50pct_experts_capture_pct": 81.37
+  },
+  "heldout_partition_locality": {
+    "random": {
+      "top1_page_capture_pct": 22.95,
+      "top2_pages_capture_pct": 40.84,
+      "top4_pages_capture_pct": 68.45,
+      "mean_pages_touched_per_chunk32": 7.99
+    },
+    "static_router_cosine": {
+      "top1_page_capture_pct": 32.08,
+      "top2_pages_capture_pct": 52.13,
+      "top4_pages_capture_pct": 78.41,
+      "mean_pages_touched_per_chunk32": 7.65
+    },
+    "coactivation_graph": {
+      "top1_page_capture_pct": 37.6,
+      "top2_pages_capture_pct": 62.65,
+      "top4_pages_capture_pct": 88.71,
+      "mean_pages_touched_per_chunk32": 7.35
+    }
+  },
+  "lookahead_2layer_prefetch": {
+    "lookahead_gap_layers": 2,
+    "recall_at_topk_pct": 80.21,
+    "recall_at_16_pct": 93.05,
+    "recall_at_24_pct": 95.88
+  },
+  "elastic_vram_curves": {
+    "qwen3_30b_q4_32gb_ram": [
+      {
+        "vram_gb": 2,
+        "ram_gb": 32.0,
+        "l1_slots_per_layer": 0,
+        "l1_hit_pct": 0.0,
+        "l2_ram_hit_pct": 100.0,
+        "l3_ssd_miss_pct": 0.0,
+        "tok_s_zipf_lru": 48.19,
+        "tok_s_with_lookahead_mtp": 162.22
+      },
+      {
+        "vram_gb": 4,
+        "ram_gb": 32.0,
+        "l1_slots_per_layer": 15,
+        "l1_hit_pct": 38.1,
+        "l2_ram_hit_pct": 61.8,
+        "l3_ssd_miss_pct": 0.1,
+        "tok_s_zipf_lru": 62.2,
+        "tok_s_with_lookahead_mtp": 196.35
+      },
+      {
+        "vram_gb": 6,
+        "ram_gb": 32.0,
+        "l1_slots_per_layer": 31,
+        "l1_hit_pct": 66.9,
+        "l2_ram_hit_pct": 32.6,
+        "l3_ssd_miss_pct": 0.5,
+        "tok_s_zipf_lru": 76.56,
+        "tok_s_with_lookahead_mtp": 225.02
+      },
+      {
+        "vram_gb": 12,
+        "ram_gb": 32.0,
+        "l1_slots_per_layer": 81,
+        "l1_hit_pct": 95.8,
+        "l2_ram_hit_pct": 2.8,
+        "l3_ssd_miss_pct": 1.4,
+        "tok_s_zipf_lru": 93.06,
+        "tok_s_with_lookahead_mtp": 248.98
+      },
+      {
+        "vram_gb": 40,
+        "ram_gb": 32.0,
+        "l1_slots_per_layer": 128,
+        "l1_hit_pct": 99.9,
+        "l2_ram_hit_pct": 0.0,
+        "l3_ssd_miss_pct": 0.1,
+        "tok_s_zipf_lru": 122.3,
+        "tok_s_with_lookahead_mtp": 307.29
+      }
+    ],
+    "scaled_768b_q4_32gb_ram": [
+      {
+        "vram_gb": 2,
+        "ram_gb": 32.0,
+        "l1_slots_per_layer": 0,
+        "l1_hit_pct": 0.0,
+        "l2_ram_hit_pct": 21.3,
+        "l3_ssd_miss_pct": 78.7,
+        "tok_s_zipf_lru": 0.29,
+        "tok_s_with_lookahead_mtp": 0.38
+      },
+      {
+        "vram_gb": 4,
+        "ram_gb": 32.0,
+        "l1_slots_per_layer": 0,
+        "l1_hit_pct": 0.0,
+        "l2_ram_hit_pct": 21.3,
+        "l3_ssd_miss_pct": 78.7,
+        "tok_s_zipf_lru": 0.29,
+        "tok_s_with_lookahead_mtp": 0.38
+      },
+      {
+        "vram_gb": 6,
+        "ram_gb": 32.0,
+        "l1_slots_per_layer": 0,
+        "l1_hit_pct": 0.0,
+        "l2_ram_hit_pct": 21.3,
+        "l3_ssd_miss_pct": 78.7,
+        "tok_s_zipf_lru": 0.29,
+        "tok_s_with_lookahead_mtp": 0.38
+      },
+      {
+        "vram_gb": 12,
+        "ram_gb": 32.0,
+        "l1_slots_per_layer": 1,
+        "l1_hit_pct": 0.2,
+        "l2_ram_hit_pct": 21.2,
+        "l3_ssd_miss_pct": 78.6,
+        "tok_s_zipf_lru": 0.29,
+        "tok_s_with_lookahead_mtp": 0.38
+      },
+      {
+        "vram_gb": 40,
+        "ram_gb": 32.0,
+        "l1_slots_per_layer": 10,
+        "l1_hit_pct": 22.0,
+        "l2_ram_hit_pct": 13.0,
+        "l3_ssd_miss_pct": 65.0,
+        "tok_s_zipf_lru": 0.35,
+        "tok_s_with_lookahead_mtp": 0.46
+      }
+    ],
+    "scaled_768b_2bit_mtp3x_64gb_ram": [
+      {
+        "vram_gb": 2,
+        "ram_gb": 64.0,
+        "l1_slots_per_layer": 0,
+        "l1_hit_pct": 0.0,
+        "l2_ram_hit_pct": 61.5,
+        "l3_ssd_miss_pct": 38.5,
+        "tok_s_zipf_lru": 1.09,
+        "tok_s_with_lookahead_mtp": 4.36
+      },
+      {
+        "vram_gb": 4,
+        "ram_gb": 64.0,
+        "l1_slots_per_layer": 0,
+        "l1_hit_pct": 0.0,
+        "l2_ram_hit_pct": 61.5,
+        "l3_ssd_miss_pct": 38.5,
+        "tok_s_zipf_lru": 1.09,
+        "tok_s_with_lookahead_mtp": 4.36
+      },
+      {
+        "vram_gb": 6,
+        "ram_gb": 64.0,
+        "l1_slots_per_layer": 0,
+        "l1_hit_pct": 0.0,
+        "l2_ram_hit_pct": 61.5,
+        "l3_ssd_miss_pct": 38.5,
+        "tok_s_zipf_lru": 1.09,
+        "tok_s_with_lookahead_mtp": 4.36
+      },
+      {
+        "vram_gb": 12,
+        "ram_gb": 64.0,
+        "l1_slots_per_layer": 4,
+        "l1_hit_pct": 7.9,
+        "l2_ram_hit_pct": 55.7,
+        "l3_ssd_miss_pct": 36.4,
+        "tok_s_zipf_lru": 1.16,
+        "tok_s_with_lookahead_mtp": 4.62
+      },
+      {
+        "vram_gb": 40,
+        "ram_gb": 64.0,
+        "l1_slots_per_layer": 23,
+        "l1_hit_pct": 56.6,
+        "l2_ram_hit_pct": 24.8,
+        "l3_ssd_miss_pct": 18.6,
+        "tok_s_zipf_lru": 2.28,
+        "tok_s_with_lookahead_mtp": 9.06
+      }
+    ]
+  }
+}

@@ -206,6 +206,10 @@ To test whether unfreezing **all** experts overcomes `EXP-018`'s frozen-expert c
 
 Unfreezing all experts recovered multi-step coding (`35%` HumanEval) and math (`15%` MATH-500) far beyond `EXP-018`'s frozen-expert collapse (`4%` / `0%`), yet still trailed full stock after `200` steps — completing the 3-tier proof that **from-scratch Fragment-Native pretraining (`EXP-019`–`EXP-020`)** is the cleanest path to lossless consumer MoE paging.
 
+### 3.12 Zero-Loss (`100%` IQ) Zipf Hot-Pin, Co-Activation & 2-Layer Lookahead (`EXP-022`)
+
+Evaluated on real `Qwen/Qwen3-30B-A3B-Instruct-2507` (`48` MoE layers, `128` experts, `top_k=8`, `NVIDIA L4 23.66 GB`) with **zero expert blocking (`100.0%` exact IQ)**: the top `20%` of experts absorb **`48.20%`** of activations (`50%` absorb `81.37%`), **Co-Activation Graph partitioning** reaches **`88.71%` Top-4 page capture** (`+20.26` pts over random `68.45%`, beating static router cosine `78.41%`), and a closed-form 2-layer ridge lookahead probe hits **`Recall@8 = 80.21%` / `Recall@16 = 93.05%` / `Recall@24 = 95.88%`**. Across `2–40 GB` VRAM, `Qwen3-30B-A3B` (`4-bit`, `32 GB` RAM) hits **`95.8%` L1 VRAM residency (`93.06` / `248.98 tok/s` w/ MTP)** at `12 GB`, whereas a scaled **`768B` (`4-bit 384 GB`, `32 GB` RAM)** remains physically capped at **`0.29–0.38 tok/s`** (`78.6%` SSD misses; `4.36–4.62 tok/s` at `2-bit + MTP 3×` on `64 GB` RAM).
+
 ---
 
 ## 4. Scaling Blueprint: Running 671B–1T Datacenter MoEs on Consumer Hardware

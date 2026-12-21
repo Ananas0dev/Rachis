@@ -519,3 +519,23 @@ Log these metrics identically across every experiment run so Stage 1, 2, and 3 r
   - **`RACHIS_4of8_HEALED` (`50%` experts):** **`ARC = 81.67%` (`87.5%` of stock)**, **`MMLU-Pro = 40.00%` (`69.0%` of stock)**, **`HumanEval pass@1 = 35.00%` (`63.6%` of stock!)**, **`MATH-500 = 15.00%` (`42.9%` of stock!)**; live chat got `80 km/h` right and near-complete Python calculator, though static trivia (*Gojo Satoru* $\rightarrow$ *Naruto*) still drifted.
 - **Observations & Anomalies:**
   - **Completes the 3-Tier Scientific Proof (`EXP-018` $\rightarrow$ `EXP-021` $\rightarrow$ `EXP-019/020`):** Unfreezing all `6,144` experts dramatically improved post-hoc coding/math recovery (`HumanEval 4% -> 35%`, `MATH-500 0% -> 15%`), yet `200` steps (`204k` tokens) still cannot match `100%` stock (`55%` / `35%`) or preserve entangled trivia on a `30.5B` model — confirming that **from-scratch Fragment-Native pretraining (`EXP-019`–`EXP-020`)** is the truly lossless path.
+
+---
+
+### Run ID: EXP-022 — Colab L4: Zero-Loss (`100%` Exact IQ) Co-Activation Graph Clustering, Zipf Hot-Pin & 2-Layer Lookahead Prefetch (`2–40 GB` VRAM)
+- **Date:** 2026-12-21
+- **Hypothesis Tested:** Without dropping or blocking a single expert (`100.0%` exact IQ preserved), how much locality and lookahead predictability exists in real `Qwen3-30B-A3B` routing traces, and what are the true lossless `tok/s` limits across `2 / 4 / 6 / 12 / 40 GB` VRAM for both `30.5B` and scaled `768B` MoEs?
+- **Config:** Google Colab `NVIDIA L4` (`23.66 GB` VRAM), `Qwen/Qwen3-30B-A3B-Instruct-2507` (`48` MoE layers, `128` experts, `top_k=8`, `8` pages), [rachis_exp022_colab_lossless_what_to_load.ipynb](../notebooks/rachis_exp022_colab_lossless_what_to_load.ipynb). Raw artifact: [exp_022_colab_lossless_what_to_load.json](../results/exp_022_colab_lossless_what_to_load.json).
+- **Measurements (`100.0%` Exact IQ Preserved):**
+  - **Zipf Hot-Expert Skew:** Top `10%` = `30.45%`, Top `20%` = `48.20%`, Top `30%` = `61.14%`, Top `50%` = `81.37%` of all token activations.
+  - **Held-Out Partition Locality (`chunk=32`):**
+    - Random: `Top-1 = 22.95%`, `Top-2 = 40.84%`, `Top-4 = 68.45%` (`7.99` pages/chunk).
+    - Static Router Cosine: `Top-1 = 32.08%`, `Top-2 = 52.13%`, `Top-4 = 78.41%` (`7.65` pages/chunk).
+    - **Co-Activation Graph:** **`Top-1 = 37.60%`**, **`Top-2 = 62.65%`**, **`Top-4 = 88.71%`** (`7.35` pages/chunk, **`+20.26` pts** Top-4 over random).
+  - **2-Layer Lookahead Prefetch (`gap=2` layers):** **`Recall@8 = 80.21%`**, **`Recall@16 = 93.05%`**, **`Recall@24 = 95.88%`**.
+  - **Elastic `2 / 4 / 6 / 12 / 40 GB` VRAM Curves:**
+    - `Qwen3-30B-A3B` (`4-bit`, `32 GB` RAM): `4 GB` $\rightarrow$ `62.20` / `196.35 tok/s` (MTP); `6 GB` $\rightarrow$ `66.9%` L1, `76.56` / `225.02 tok/s`; `12 GB` $\rightarrow$ **`95.8%` L1**, **`93.06` / `248.98 tok/s`**; `40 GB` $\rightarrow$ `99.9%` L1, `122.30` / `307.29 tok/s`.
+    - Scaled `768B` (`4-bit 384 GB`, `32 GB` RAM): `2–12 GB` VRAM = `78.6%–78.7%` SSD misses $\rightarrow$ **`0.29–0.38 tok/s`** (`0.35 / 0.46 tok/s` at `40 GB`).
+    - Scaled `768B` (`2-bit 192 GB + MTP 3×`, `64 GB` RAM): `2–12 GB` VRAM = **`4.36–4.62 tok/s`**, `40 GB` = **`9.06 tok/s`**.
+- **Observations & Anomalies:**
+  - **Definitive hardware boundary:** Lossless Zipf pinning + co-activation + `93.05%` 2-layer lookahead crushes `30B` MoEs on consumer `4–12 GB` VRAM (`95.8%` L1 hit on `12 GB`), **but** confirms a `768B` stock model on `32 GB` RAM + NVMe physically cannot escape the `0.29–0.38 tok/s` SSD bandwidth wall without from-scratch Fragment-Native pretraining, fewer active parameters, or much more RAM.
