@@ -539,3 +539,27 @@ Log these metrics identically across every experiment run so Stage 1, 2, and 3 r
     - Scaled `768B` (`2-bit 192 GB + MTP 3×`, `64 GB` RAM): `2–12 GB` VRAM = **`4.36–4.62 tok/s`**, `40 GB` = **`9.06 tok/s`**.
 - **Observations & Anomalies:**
   - **Definitive hardware boundary:** Lossless Zipf pinning + co-activation + `93.05%` 2-layer lookahead crushes `30B` MoEs on consumer `4–12 GB` VRAM (`95.8%` L1 hit on `12 GB`), **but** confirms a `768B` stock model on `32 GB` RAM + NVMe physically cannot escape the `0.29–0.38 tok/s` SSD bandwidth wall without from-scratch Fragment-Native pretraining, fewer active parameters, or much more RAM.
+
+---
+
+### Run ID: RACHIS-SwapSpec — Colab A100: End-to-End Fragment-Sticky MoE + Lossless Speculative Swap-Hiding
+- **Date:** 2026-12-21
+- **Hypothesis Tested:** When a from-scratch **RACHIS Fragment-Native MoE** handles mid-prompt multi-topic switches (`Math->Python`, `Sci->Python`, `Eng->Math`), does triggering a tiny GPU draft model (`Draft-Dense-32M`, `15.49M` params) at chunk-32 fragment-swap boundaries + verifying in **1 batched pass** preserve **`100.0%` bit-exact token output** while cutting swaps by two orders of magnitude and hiding swap latency?
+- **Config:** Google Colab `NVIDIA A100-SXM4-40GB`, `2,000` steps/model (`bfloat16` train, `float32` deterministic eval), 4 public ungated domains (`TinyStories`, `Python`, `Math`, `FineWeb-Edu` / fallback), `16` evaluation prompts × `96` generated tokens, `gamma=8`, [rachis_swap_speculation_colab.ipynb](../notebooks/rachis_swap_speculation_colab.ipynb). Raw artifact: [rachis_swap_speculation_results.json](../results/rachis_swap_speculation_results.json).
+- **Measurements:**
+  - **Training (`params` / `train_sec` / 4-domain mean val PPL):**
+    - `Token-MoE-141M`: `141.15M` / `466.5 s` / **`77.86`** (`eng=9.87`, `py=7.63`, `math=24.38`, `sci=269.57`, `pivot_math_py=17.75`, `pivot_sci_py=58.02`).
+    - `RACHIS-Fragment-MoE-141M` (`adaptive`): `141.17M` / `496.3 s` / **`83.40`** (`+7.1%` vs `Token-MoE`; `eng=10.75`, `py=8.14`, `math=27.87`, `sci=286.84`, `pivot_math_py=19.86`, `pivot_sci_py=62.46`). Fixed `K=1` PPL: **`83.83`**.
+    - `Draft-Dense-32M`: `15.49M` / `82.2 s` / `108.76` (`eng=14.83`, `py=11.52`, `math=42.11`, `sci=366.57`).
+  - **Swaps & Exact Speculative Swap-Hiding (`16` prompts × `96` new tokens, `gamma=8`):**
+    - `bit_exact_match_k1_pct = 100.0%` (`16/16`), `bit_exact_match_adaptive_pct = 100.0%` (`16/16`).
+    - `Token-MoE` expert swaps / 96 tok: **`134.56`** vs. `RACHIS K=1` fragment swaps / 96 tok: **`1.12` (`120.48×` fewer!)**; `RACHIS Adaptive`: **`1.49`**.
+    - `RACHIS K=1` spec acceptance: **`3.65` draft tokens/swap** (**`4.65` exact tokens covered/swap** incl. 1 free correction token; **`49.18%`** acceptance rate). `Adaptive`: **`3.12`** draft tokens/swap.
+    - Raw A100 wall time / 96 tok (`K=1`): `3264.0 ms` (ref) $\rightarrow$ **`2977.1 ms`** (spec, **`-8.8%` faster even in HBM**).
+  - **Transparent `549B Q4` Consumer-PC Physics Projection (`274.5 GB`, `16 × 17.16 GB` fragments, `12 GB VRAM + 32 GB RAM + 7.0 GB/s NVMe + 60.0 GB/s RAM`, `2.45 s` cold swap, `3.50 tok/s` in-RAM ceiling):**
+    - `Token-MoE 549B`: **`0.37 tok/s`**
+    - `RACHIS 549B` (no spec): **`3.18 tok/s`**
+    - `RACHIS 549B + Speculative Swap-Hiding`: **`3.31 tok/s`** (**`8.9×` faster**, **`94.6%`** of the DDR5 RAM ceiling).
+- **Observations & Anomalies:**
+  - Closes the full end-to-end RACHIS proof loop: fragment-sticky pretraining eliminates 99%+ of swaps (`120.48×`), and speculative swap-hiding covers `4.65` exact tokens per rare swap with zero IQ loss (`100.0%` bit-exact).
+  - Remaining speed bottleneck for `549B Q4` is no longer the NVMe SSD (`0.37 -> 3.31 tok/s`), but DDR5 RAM bandwidth (`17.16 GB` active fragment @ `60 GB/s = 3.50 tok/s` ceiling) — pointing directly to VRAM-sized active fragments (`4–6 GB` via 1.58-bit/Q2 or smaller active slice) for `30+ tok/s`.

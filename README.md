@@ -44,7 +44,7 @@ Zero category labels are ever fed to the model. From Step 0 of training, the 4 F
 
 ---
 
-## Key Empirical Findings (`EXP-001` through `EXP-022`)
+## Key Empirical Findings
 
 1. **Frozen post-hoc slicing/capping breaks multi-step code & math (`EXP-017`–`EXP-018`):**
    - Static GGUF slicing (`GLM-4.7-Flash` `64 -> 16`) boosted speed `22.6×` (`2.71 -> 61.25 tok/s`), **but** collapsed into gibberish.
@@ -56,6 +56,10 @@ Zero category labels are ever fed to the model. From Step 0 of training, the 4 F
 4. **Zero-loss (`100%` IQ) `2–40 GB` VRAM scaling law (`EXP-022`):**
    - On unmodified `Qwen3-30B-A3B`, **Co-Activation Graph clustering** reached **`88.71%` Top-4 page capture** (`+20.26` pts over random), a 2-layer ridge lookahead probe hit **`Recall@16 = 93.05%`**, and **`12 GB` VRAM hit `95.8%` L1 residency** (`93.06 tok/s`, `248.98 tok/s` w/ MTP).
    - Scaled to **`768B` (`4-bit 384 GB`, `32 GB` RAM)**, `78.6%` SSD misses still physically cap throughput at **`0.29–0.38 tok/s`** (`4.36–4.62 tok/s` at `2-bit + MTP 3×` on `64 GB` RAM).
+5. **End-to-End Lossless Speculative Swap-Hiding (`rachis_swap_speculation_colab`):**
+   - Trained `Token-MoE-141M`, `RACHIS-Fragment-MoE-141M`, and a tiny `Draft-Dense-32M` (`15.49M` params) from scratch on A100-40GB across 4 domains (`2,000` steps) and evaluated `16` multi-topic + single-domain prompts (`96` generated tokens, `gamma=8`).
+   - Achieved **`100.0%` bit-exact token match** (`16/16` prompts, both `K=1` and `Adaptive-K`), **`120.48×` fewer swaps** (`1.12` fragment swaps vs `134.56` token-MoE expert swaps per 96 tokens), **`4.65` exact tokens verified per swap** (`3.65` draft + `1` free, `49.18%` acc), and **`-8.8%` faster raw A100 wall time** (`3264.0 -> 2977.1 ms`).
+   - Physics projection for `549B Q4` (`16 × 17.16 GB` fragments, `12 GB VRAM + 32 GB RAM + 7 GB/s NVMe`): **`0.37 -> 3.31 tok/s` (`8.9×`, `94.6%` of the `3.50 tok/s` DDR5 RAM ceiling)**.
 
 ---
 
@@ -66,11 +70,11 @@ Zero category labels are ever fed to the model. From Step 0 of training, the 4 F
 | [docs/rachis_3d_architecture.html](docs/rachis_3d_architecture.html) | Standalone offline 3D interactive architecture visualizer |
 | [docs/01_architecture_blueprint.md](docs/01_architecture_blueprint.md) | Full system topology, memory tiers, Crown Waiter, and JIT design |
 | [docs/02_prior_art_and_novelty.md](docs/02_prior_art_and_novelty.md) | Literature comparison (`Lory`, `Edge0`, `REAP`, `Stepped MoE`, `FlashMoE`, `Text-to-LoRA`) |
-| [docs/04_experiment_roadmap.md](docs/04_experiment_roadmap.md) | Complete lab log (`EXP-001` through `EXP-020`) |
+| [docs/04_experiment_roadmap.md](docs/04_experiment_roadmap.md) | Complete lab log (`EXP-001` through `EXP-022` + `RACHIS-SwapSpec`) |
 | [docs/05_paper_draft.md](docs/05_paper_draft.md) | Full research manuscript draft + `671B–1T` scaling blueprint |
 | [src/rachis/](src/rachis/) | Runtime (`crown`, `mmu`, `topic_graph`, `gguf_shredder`, `ollama_spine`, `hypernet`) |
-| [notebooks/](notebooks/) | Reproducible Colab A100 notebooks (`EXP-012`–`EXP-015`, `EXP-018`–`EXP-020`) |
-| [results/](results/) | Raw JSON artifacts for every experiment (`exp_001`–`exp_020`) |
+| [notebooks/](notebooks/) | Reproducible Colab A100 notebooks (`EXP-012`–`EXP-015`, `EXP-018`–`EXP-022`, `rachis_swap_speculation_colab.ipynb`) |
+| [results/](results/) | Raw JSON artifacts (`exp_001`–`exp_022`, `rachis_swap_speculation_results.json`) |
 
 ---
 

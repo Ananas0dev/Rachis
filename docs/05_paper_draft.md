@@ -210,6 +210,21 @@ Unfreezing all experts recovered multi-step coding (`35%` HumanEval) and math (`
 
 Evaluated on real `Qwen/Qwen3-30B-A3B-Instruct-2507` (`48` MoE layers, `128` experts, `top_k=8`, `NVIDIA L4 23.66 GB`) with **zero expert blocking (`100.0%` exact IQ)**: the top `20%` of experts absorb **`48.20%`** of activations (`50%` absorb `81.37%`), **Co-Activation Graph partitioning** reaches **`88.71%` Top-4 page capture** (`+20.26` pts over random `68.45%`, beating static router cosine `78.41%`), and a closed-form 2-layer ridge lookahead probe hits **`Recall@8 = 80.21%` / `Recall@16 = 93.05%` / `Recall@24 = 95.88%`**. Across `2–40 GB` VRAM, `Qwen3-30B-A3B` (`4-bit`, `32 GB` RAM) hits **`95.8%` L1 VRAM residency (`93.06` / `248.98 tok/s` w/ MTP)** at `12 GB`, whereas a scaled **`768B` (`4-bit 384 GB`, `32 GB` RAM)** remains physically capped at **`0.29–0.38 tok/s`** (`78.6%` SSD misses; `4.36–4.62 tok/s` at `2-bit + MTP 3×` on `64 GB` RAM).
 
+### 3.13 End-to-End Lossless Speculative Swap-Hiding Across Topic Switches (`RACHIS-SwapSpec`)
+
+To close the full RACHIS thesis end-to-end on mid-prompt multi-topic pivots (`Math->Python`, `Sci->Python`, `Eng->Math`, plus pure controls), we trained `Token-MoE-141M`, `RACHIS-Fragment-MoE-141M`, and a tiny `Draft-Dense-32M` (`15.49M` params) from scratch on `NVIDIA A100-SXM4-40GB` (`2,000` steps/model, `4` unlabeled domains) and evaluated `16` prompts × `96` generated tokens with greedy exact speculative verification (`gamma=8`) triggered at chunk-32 fragment boundaries (`rachis_swap_speculation_results.json`):
+
+| Metric (`16` prompts × `96` new tokens) | `Token-MoE-141M` | `RACHIS K=1` | `RACHIS K=1 + Spec Swap` |
+| :--- | :--- | :--- | :--- |
+| **4-Domain Mean Val PPL (`2,000` steps)** | **`77.86`** | `83.83` (`adaptive=83.40`) | `83.83` |
+| **Bit-Exact Match vs Target** | — | `100.0%` (ref) | **`100.0%` (`16/16`)** |
+| **Swaps / `96` Tokens** | `134.56` (experts) | **`1.12`** (fragments) | **`1.12` (`120.48×` fewer)** |
+| **Exact Tokens Covered / Swap** | — | `1.00` | **`4.65`** (`3.65` draft + `1`, `49.18%` acc) |
+| **A100 Wall Time / `96` Tokens** | — | `3264.0 ms` | **`2977.1 ms` (`-8.8%`)** |
+| **Projected `549B Q4` PC (`16×17.16 GB`, NVMe)** | `0.37 tok/s` | `3.18 tok/s` | **`3.31 tok/s` (`94.6%` of `3.50` RAM ceiling)** |
+
+`RACHIS Adaptive-K` likewise preserved **`100.0%` bit-exact match (`16/16`)** with `1.49` swaps/`96` tok and `3.12` draft tokens accepted per swap. Unlike **Lory** (COLM 2024), which performs causal segment routing via *soft* parameter-space expert merging (requiring all weights in memory with no discrete paging), RACHIS trains **discrete** chunk-32 fragments with inner Top-2 so `75%` of experts remain asleep on SSD. Unlike inference-only speculative offloading systems (**SP-MoE**, **MoE-SpeQ**, **SpecMoEOff**, **AcceptMoE**, 2025–2026) operating on thrashing token-level MoEs, RACHIS eliminates `99%+` of swaps during pretraining (`120.48×` reduction) so swap-boundary speculation only needs to mask rare topic transitions.
+
 ---
 
 ## 4. Scaling Blueprint: Running 671B–1T Datacenter MoEs on Consumer Hardware
