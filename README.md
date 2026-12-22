@@ -51,6 +51,20 @@ Sample output (INT4 NVMe-paged, `75%` experts strictly on disk):
 
 ---
 
+## v0.5 ML Quality & Speculative Draft Ablation (RTX 4070 SUPER)
+
+Controlled offline ablation on real workspace bytes (Python code + Markdown docs + JSON, 80/20 file split, `6L, d=256, 16 experts / 4 frags, 1,000 steps`, [scripts/bench_v05_ablation.py](scripts/bench_v05_ablation.py) · [results/rachis_v05_ablation_results.json](results/rachis_v05_ablation_results.json)):
+
+| Variant | Val PPL (`step 500` / `step 1000`) | `pivots` PPL | Lookahead Top-1 / Top-2 | EAGLE Draft Loss | Draft Acc (`24/24` exact) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **`Token-MoE`** (`aux=0.001`) | `3.240` / **`3.699`** *(overfit)* | `4.000` | — | — | — |
+| **`RACHIS v0.4`** (hard, `aux=0.01`, `1L` buggy 3D KL) | `3.709` / `3.755` (`+1.5%`) | `4.164` | **`62.59%` / `82.70%`** | `133.15` | `8.85%` (`0.71` tok/swap) |
+| **`RACHIS v0.5`** (anneal 35%, `aux=0.001`, `2L` fixed KL+Feat) | **`3.594`** / `3.777` (`+2.1%`) | **`4.129`** | `52.46%` / `76.23%` | **`0.84`** | **`23.44%`** (**`1.88` tok/swap, `2.65×`**) |
+
+*(Honest empirical takeaway: fixing the 3D `F.kl_div(..., reduction="batchmean")` bug + adding `SmoothL1` hidden alignment + 2-layer EAGLE + cosine LR drove a **`2.65×`** jump in speculative acceptance [`8.85% → 23.44%`, `24/24` bit-exact]. Soft-to-hard annealing helped early convergence [`3.594` vs `3.709` at step 500] and pivot/code/JSON PPL at step 1000, while `recency_summary=True` **hurt** lookahead stability by `-10.13` pts because raw boundary tokens add noise—so the A100 notebook [notebooks/rachis_v05_colab_ppl_and_eagle_upgrades.ipynb](notebooks/rachis_v05_colab_ppl_and_eagle_upgrades.ipynb) keeps `recency_summary=False` by default.)*
+
+---
+
 ## Core Empirical Results (A100-40GB Research Arc)
 
 All numbers below come directly from [results/rachis_v04_full_results.json](results/rachis_v04_full_results.json) (`3,500` steps on `NVIDIA A100-SXM4-40GB`) and [results/rachis_swap_speculation_results.json](results/rachis_swap_speculation_results.json):

@@ -1,0 +1,118 @@
+{
+  "experiment": "rachis_v05_ablation",
+  "device": "NVIDIA GeForce RTX 4070 SUPER",
+  "steps": 1000,
+  "draft_steps": 250,
+  "batch_size": 32,
+  "corpus": "offline real workspace bytes (python + markdown docs + json, 80/20 file split)",
+  "val_ppl": {
+    "token_moe": {
+      "python": 3.242,
+      "docs": 5.804,
+      "json": 2.05,
+      "pivots": 4.0,
+      "mean_3dom": 3.699
+    },
+    "rachis_v04_k1": {
+      "python": 3.681,
+      "docs": 5.347,
+      "json": 2.237,
+      "pivots": 4.164,
+      "mean_3dom": 3.755
+    },
+    "rachis_v04_adaptive": {
+      "python": 3.623,
+      "docs": 5.345,
+      "json": 2.219,
+      "pivots": 4.047,
+      "mean_3dom": 3.729
+    },
+    "rachis_v05_k1": {
+      "python": 3.604,
+      "docs": 5.513,
+      "json": 2.213,
+      "pivots": 4.129,
+      "mean_3dom": 3.777
+    },
+    "rachis_v05_adaptive": {
+      "python": 3.579,
+      "docs": 5.454,
+      "json": 2.205,
+      "pivots": 4.112,
+      "mean_3dom": 3.746
+    }
+  },
+  "ppl_gap_vs_token_moe_pct": {
+    "v04_k1_mean_3dom": 1.51,
+    "v04_adaptive_mean_3dom": 0.81,
+    "v05_k1_mean_3dom": 2.11,
+    "v05_adaptive_mean_3dom": 1.27,
+    "v04_k1_pivots": 4.1,
+    "v05_k1_pivots": 3.22
+  },
+  "lookahead": {
+    "v04": {
+      "top1_pct": 62.59,
+      "top2_pct": 82.7,
+      "samples": 5376
+    },
+    "v05": {
+      "top1_pct": 52.46,
+      "top2_pct": 76.23,
+      "samples": 5376
+    }
+  },
+  "entropy_thresh": {
+    "v04": 0.7937,
+    "v05": 0.7986
+  },
+  "avg_token_moe_swaps_96": 132.19,
+  "eagle_meta": {
+    "v04_legacy_1L": {
+      "draft_params_m": 0.79,
+      "n_layers": 1,
+      "steps": 250,
+      "train_sec": 9.9,
+      "final_distill_loss": 133.1532
+    },
+    "v05_fixed_2L": {
+      "draft_params_m": 1.44,
+      "n_layers": 2,
+      "steps": 250,
+      "train_sec": 10.9,
+      "final_distill_loss": 0.8369,
+      "final_kl": 0.673,
+      "final_ce": 1.089,
+      "final_feat_loss": 0.3475
+    }
+  },
+  "speculative_eval": {
+    "v04_legacy_1L": {
+      "exact_matches": 24,
+      "total_prompts": 24,
+      "bit_exact_pct": 100.0,
+      "avg_frag_swaps_96": 1.35,
+      "swap_reduction_x": 98.12,
+      "acceptance_rate_pct": 8.85,
+      "mean_accepted_per_swap": 0.71,
+      "total_accepted": 34,
+      "total_drafted": 384
+    },
+    "v05_fixed_2L": {
+      "exact_matches": 24,
+      "total_prompts": 24,
+      "bit_exact_pct": 100.0,
+      "avg_frag_swaps_96": 1.53,
+      "swap_reduction_x": 86.14,
+      "acceptance_rate_pct": 23.44,
+      "mean_accepted_per_swap": 1.88,
+      "total_accepted": 90,
+      "total_drafted": 384
+    }
+  },
+  "train_sec": {
+    "token_moe": 111.4,
+    "v04": 126.7,
+    "v05": 132.1
+  }
+}

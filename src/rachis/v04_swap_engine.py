@@ -409,6 +409,7 @@ class RachisV04FragmentMoE(nn.Module):
         top_k: int = 2,
         chunk_size: int = 32,
         entropy_thresh: float = 0.85,
+        recency_summary: bool = False,
     ) -> None:
         super().__init__()
         assert num_experts % num_frags == 0
@@ -418,7 +419,9 @@ class RachisV04FragmentMoE(nn.Module):
         self.top_k = top_k
         self.chunk_size = chunk_size
         self.entropy_thresh = entropy_thresh
+        self.recency_summary = bool(recency_summary)
         self.route_mode = "k1"
+        self.soft_mix_alpha: float = 0.0
 
         self.shared_expert = SwiGLUFFN(d_model, d_ff_exp)
         self.frag_router = nn.Linear(d_model, num_frags, bias=False)
@@ -452,12 +455,17 @@ class RachisV04FragmentMoE(nn.Module):
 
         # Strictly causal chunk summary vectors
         ctx_list = [x[:, 0, :]]
-        chunk_means = []
+        chunk_summaries = []
         for m in range(n_chunks):
-            cm = x[:, m * c : min(seq_len, (m + 1) * c), :].mean(dim=1)
-            chunk_means.append(cm)
+            c_end = min(seq_len, (m + 1) * c)
+            cm = x[:, m * c : c_end, :].mean(dim=1)
+            if self.recency_summary:
+                cs = 0.5 * cm + 0.5 * x[:, c_end - 1, :]
+            else:
+                cs = cm
+            chunk_summaries.append(cs)
             if m >= 1:
-                ctx_list.append(chunk_means[m - 1])
+                ctx_list.append(chunk_summaries[m - 1])
         ctxs = torch.stack(ctx_list, dim=1)  # (B, n_chunks, D)
 
         frag_logits = self.frag_router(ctxs)
@@ -497,12 +505,12 @@ class RachisV04FragmentMoE(nn.Module):
         self._last_frag_mask = frag_mask.detach()
         self._last_top1_frags = top1_frags.detach()
 
-        # 1-chunk-ahead lookahead prefetch loss: chunk (m - 1) mean predicts chunk (m + 1) top1
+        # 1-chunk-ahead lookahead prefetch loss: chunk (m - 1) summary predicts chunk (m + 1) top1
         lookahead_loss = x.new_zeros((), dtype=torch.float32)
         if n_chunks >= 3:
-            la_in = torch.stack(chunk_means[:-2], dim=1).detach()  # (B, n_chunks-2, D)
-            la_logits = self.lookahead_router(la_in)               # (B, n_chunks-2, F)
-            la_tgt = top1_frags[:, 2:]                             # (B, n_chunks-2)
+            la_in = torch.stack(chunk_summaries[:-2], dim=1).detach()  # (B, n_chunks-2, D)
+            la_logits = self.lookahead_router(la_in)                   # (B, n_chunks-2, F)
+            la_tgt = top1_frags[:, 2:]                                 # (B, n_chunks-2)
             lookahead_loss = F.cross_entropy(la_logits.reshape(-1, self.num_frags), la_tgt.reshape(-1))
             self._last_lookahead_logits = la_logits.detach()
         else:
@@ -516,7 +524,12 @@ class RachisV04FragmentMoE(nn.Module):
         tok_ste = frag_ste.repeat_interleave(c, dim=1)[:, :seq_len, :]
 
         inner_logits = self.inner_router(x)
-        masked_inner = inner_logits.float() - (1.0 - tok_exp_mask) * 1e4
+        if self.training and self.soft_mix_alpha > 0.0:
+            alpha = max(0.0, min(1.0, float(self.soft_mix_alpha)))
+            mask_penalty = ((1.0 - alpha) ** 2) * 16.0
+        else:
+            mask_penalty = 1e4
+        masked_inner = inner_logits.float() - (1.0 - tok_exp_mask) * mask_penalty
 
         with torch.no_grad():
             biased_inner = masked_inner.detach() + self.exp_bias.view(1, 1, -1)
@@ -580,6 +593,8 @@ class RachisV04LM(nn.Module):
         chunk_size: int = 32,
         entropy_thresh: float = 0.85,
         max_seq_len: int = 512,
+        aux_coef: Optional[float] = None,
+        recency_summary: bool = False,
     ) -> None:
         super().__init__()
         self.arch_kind = arch_kind
@@ -591,6 +606,8 @@ class RachisV04LM(nn.Module):
         self.num_frags = num_frags
         self.chunk_size = chunk_size
         self.max_seq_len = max_seq_len
+        self.aux_coef = aux_coef
+        self.recency_summary = bool(recency_summary)
 
         self.tok_emb = nn.Embedding(vocab_size, d_model)
         nn.init.normal_(self.tok_emb.weight, std=0.02)
@@ -608,6 +625,7 @@ class RachisV04LM(nn.Module):
                     top_k=top_k,
                     chunk_size=chunk_size,
                     entropy_thresh=entropy_thresh,
+                    recency_summary=self.recency_summary,
                 )
             elif arch_kind == "dense":
                 ffn = DenseFFNWrapper(d_model, d_ff_exp)
@@ -629,6 +647,14 @@ class RachisV04LM(nn.Module):
         for blk in self.blocks:
             blk.ffn.route_mode = route_mode
 
+    def set_soft_mix_alpha(self, alpha: float) -> None:
+        """Set soft-to-hard fragment annealing factor (1.0=soft Token-MoE, 0.0=hard discrete)."""
+        if self.arch_kind != "rachis_v04":
+            return
+        val = max(0.0, min(1.0, float(alpha)))
+        for blk in self.blocks:
+            blk.ffn.soft_mix_alpha = val
+
     def forward(
         self,
         input_ids: torch.Tensor,
@@ -646,7 +672,10 @@ class RachisV04LM(nn.Module):
         logits = self.lm_head(self.ln_f(hidden))
         if labels is not None:
             ce = F.cross_entropy(logits[:, :-1, :].reshape(-1, self.vocab_size).float(), labels[:, 1:].reshape(-1))
-            aux_coef = 0.01 if self.arch_kind == "rachis_v04" else (0.001 if self.arch_kind == "token_moe" else 0.0)
+            if self.aux_coef is not None:
+                aux_coef = float(self.aux_coef)
+            else:
+                aux_coef = 0.01 if self.arch_kind == "rachis_v04" else (0.001 if self.arch_kind == "token_moe" else 0.0)
             la_coef = 0.05 if self.arch_kind == "rachis_v04" else 0.0
             loss = ce + aux_coef * (aux_sum / self.n_layers) + la_coef * (la_sum / self.n_layers)
             if return_hidden:
@@ -747,14 +776,25 @@ def measure_lookahead_hit_rate(model: RachisV04LM, val_batches: List[torch.Tenso
 
 
 class SpineEagleDraftHead(nn.Module):
-    """1-layer EAGLE-style draft head sharing the pinned Spine's embeddings & LM head."""
+    """Multi-layer EAGLE-style draft head sharing the pinned Spine's embeddings & LM head.
 
-    def __init__(self, target: RachisV04LM) -> None:
+    Keeps Layer 0 at ``self.block`` for 100% state-dict compatibility with 1-layer v0.4
+    checkpoints; additional layers (when ``n_layers > 1``) live in ``self.extra_blocks``.
+    """
+
+    def __init__(self, target: RachisV04LM, n_layers: int = 1) -> None:
         super().__init__()
         d = target.d_model
         self.d_model = d
+        self.n_layers = max(1, int(n_layers))
         self.fc_fuse = nn.Linear(2 * d, d, bias=False)
         self.block = RachisV04Block(DenseFFNWrapper(d, d * 2), d, target.n_heads, max_seq_len=target.max_seq_len)
+        self.extra_blocks = nn.ModuleList(
+            [
+                RachisV04Block(DenseFFNWrapper(d, d * 2), d, target.n_heads, max_seq_len=target.max_seq_len)
+                for _ in range(self.n_layers - 1)
+            ]
+        )
         self.ln_f = RMSNorm(d)
         nn.init.normal_(self.fc_fuse.weight, std=0.02)
 
@@ -768,6 +808,8 @@ class SpineEagleDraftHead(nn.Module):
         emb = tok_emb(next_tok_ids).to(prev_hidden.dtype)
         fused = self.fc_fuse(torch.cat([prev_hidden, emb], dim=-1))
         h_out, _, _ = self.block(fused)
+        for blk in self.extra_blocks:
+            h_out, _, _ = blk(h_out)
         logits = lm_head(self.ln_f(h_out))
         return logits, h_out
 
@@ -780,45 +822,74 @@ def train_eagle_draft_head(
     steps: int = 300,
     lr: float = 1e-3,
     temp: float = 1.0,
+    feat_loss_coef: float = 0.5,
+    use_cosine_lr: bool = True,
 ) -> Dict[str, Any]:
-    """Distill `SpineEagleDraftHead` against frozen `target` hidden states + logits."""
+    """Distill ``SpineEagleDraftHead`` against frozen ``target`` hidden states + logits.
+
+    Fixes the v0.4 3D ``F.kl_div(..., reduction="batchmean")`` bug (which multiplied KL
+    by ``seq_len - 1``) by flattening to ``(-1, vocab_size)`` before computing KL, and
+    adds EAGLE hidden-state alignment (``SmoothL1``) + optional cosine LR decay.
+    """
     target.eval()
     target.set_route_mode("k1")
     draft_head.train()
     opt = torch.optim.AdamW(draft_head.parameters(), lr=lr, weight_decay=0.01)
+    min_lr = lr * 0.1
     t0 = time.perf_counter()
     last_loss = 0.0
+    last_kl = 0.0
+    last_ce = 0.0
+    last_feat = 0.0
     for step in range(1, steps + 1):
+        if use_cosine_lr:
+            prog = (step - 1) / max(1, steps - 1)
+            lr_now = min_lr + 0.5 * (lr - min_lr) * (1.0 + math.cos(math.pi * prog))
+            for pg in opt.param_groups:
+                pg["lr"] = lr_now
+
         bx = sample_batch_fn()
         with torch.no_grad():
             with make_autocast(env):
                 t_logits, t_hidden = target(bx, return_hidden=True)
-            # Alignment: prev_h=h_t, next_tok=x_{t+1} => predict t_logits at t+1 (token x_{t+2})
+            # Alignment: prev_h=h_t, next_tok=x_{t+1} => predict h_{t+1} and t_logits at t+1 (token x_{t+2})
             prev_h = t_hidden[:, :-1, :].detach()
             cur_toks = bx[:, 1:]
             tgt_logits = t_logits[:, 1:, :].detach().float()
+            tgt_hidden = t_hidden[:, 1:, :].detach().float()
 
         opt.zero_grad(set_to_none=True)
         with make_autocast(env):
-            d_logits, _ = draft_head.forward_from_hidden(prev_h, cur_toks, target.tok_emb, target.lm_head)
+            d_logits, d_h = draft_head.forward_from_hidden(prev_h, cur_toks, target.tok_emb, target.lm_head)
         dl = d_logits.float()
         kl = F.kl_div(
-            F.log_softmax(dl / temp, dim=-1),
-            F.softmax(tgt_logits / temp, dim=-1),
+            F.log_softmax((dl / temp).reshape(-1, target.vocab_size), dim=-1),
+            F.softmax((tgt_logits / temp).reshape(-1, target.vocab_size), dim=-1),
             reduction="batchmean",
         ) * (temp * temp)
         ce = F.cross_entropy(dl[:, :-1, :].reshape(-1, target.vocab_size), bx[:, 2:].reshape(-1))
-        loss = 0.6 * kl + 0.4 * ce
+        feat_loss = F.smooth_l1_loss(d_h.float(), tgt_hidden)
+        if feat_loss_coef > 0.0:
+            loss = 0.5 * kl + 0.3 * ce + float(feat_loss_coef) * feat_loss
+        else:
+            loss = 0.6 * kl + 0.4 * ce
         loss.backward()
         torch.nn.utils.clip_grad_norm_(draft_head.parameters(), 1.0)
         opt.step()
         last_loss = float(loss.item())
+        last_kl = float(kl.item())
+        last_ce = float(ce.item())
+        last_feat = float(feat_loss.item())
 
     return {
         "draft_params_m": round(sum(p.numel() for p in draft_head.parameters()) / 1e6, 2),
+        "n_layers": int(getattr(draft_head, "n_layers", 1)),
         "steps": steps,
         "train_sec": round(time.perf_counter() - t0, 1),
         "final_distill_loss": round(last_loss, 4),
+        "final_kl": round(last_kl, 4),
+        "final_ce": round(last_ce, 4),
+        "final_feat_loss": round(last_feat, 4),
     }
 
 

@@ -163,6 +163,49 @@ class TestNVMeRuntime(unittest.TestCase):
                                 self.assertGreater(res["pager"]["disk_reads"], 0)
                                 self.assertEqual(res["pager"]["on_disk_expert_fraction_pct"], 75.0)
 
+    def test_v05_recency_and_2layer_draft_bundle_roundtrip(self) -> None:
+        """Verify NVMePagedRachisRuntime preserves recency_summary=True and 2-layer EAGLE bit-exact."""
+        torch.manual_seed(99)
+        model = RachisV04LM(
+            arch_kind="rachis_v04",
+            vocab_size=64,
+            n_layers=2,
+            d_model=32,
+            n_heads=4,
+            d_ff_exp=32,
+            num_experts=8,
+            num_frags=4,
+            top_k=2,
+            chunk_size=4,
+            max_seq_len=64,
+            aux_coef=0.001,
+            recency_summary=True,
+        ).eval()
+        draft2 = SpineEagleDraftHead(model, n_layers=2).eval()
+        prompt = torch.randint(0, 64, (3,))
+
+        with torch.no_grad():
+            idx = prompt.unsqueeze(0)
+            ref_tokens = []
+            for _ in range(9):
+                nxt = int(torch.argmax(model(idx)[0, -1, :]).item())
+                ref_tokens.append(nxt)
+                idx = torch.cat([idx, torch.tensor([[nxt]])], dim=1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bdir = Path(tmp) / "v05_bf16"
+            manifest = export_rachis_bundle(model, bdir, precision="bf16", draft_head=draft2)
+            self.assertTrue(manifest["arch"]["recency_summary"])
+            self.assertEqual(manifest["n_draft_layers"], 2)
+
+            with NVMePagedRachisRuntime.from_bundle(
+                bdir, device="cpu", max_active_frags_per_layer=1, compute_dtype=torch.float32
+            ) as rt:
+                self.assertTrue(rt.recency_summary)
+                self.assertEqual(rt.draft_head.n_layers, 2)
+                res = rt.generate(prompt, max_new_tokens=9, gamma=3, use_speculation=True)
+                self.assertEqual(res["tokens"], ref_tokens)
+
 
 if __name__ == "__main__":
     unittest.main()

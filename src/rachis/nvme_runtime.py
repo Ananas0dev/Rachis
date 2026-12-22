@@ -204,9 +204,11 @@ def export_rachis_bundle(
             "top_k": int(model.blocks[0].ffn.top_k),
             "chunk_size": int(model.chunk_size),
             "max_seq_len": int(model.max_seq_len),
+            "recency_summary": bool(getattr(model, "recency_summary", False)),
         },
         "layer_entropy_thresh": [float(blk.ffn.entropy_thresh) for blk in model.blocks],
         "has_draft_head": draft_head is not None,
+        "n_draft_layers": int(getattr(draft_head, "n_layers", 1)) if draft_head is not None else 0,
         "fragment_layout": frag_meta,
         "spine_bytes": int(spine_path.stat().st_size),
         "fragments_bin_bytes": int(frags_path.stat().st_size),
@@ -328,6 +330,7 @@ class PagedFragmentMoELayer(nn.Module):
         entropy_thresh: float,
         pager: _DiskBackedPagerState,
         max_active_frags: int = 1,
+        recency_summary: bool = False,
     ) -> None:
         super().__init__()
         self.layer_id = layer_id
@@ -337,6 +340,7 @@ class PagedFragmentMoELayer(nn.Module):
         self.top_k = top_k
         self.chunk_size = chunk_size
         self.entropy_thresh = entropy_thresh
+        self.recency_summary = bool(recency_summary)
         self.route_mode = "k1"
         self.pager = pager
         self.max_active_frags = max(1, int(max_active_frags))
@@ -422,12 +426,14 @@ class PagedFragmentMoELayer(nn.Module):
 
         # Strictly causal chunk summary vectors (identical to RachisV04FragmentMoE).
         ctx_list = [x[:, 0, :]]
-        chunk_means: List[torch.Tensor] = []
+        chunk_summaries: List[torch.Tensor] = []
         for m in range(n_chunks):
-            cm = x[:, m * c : min(seq_len, (m + 1) * c), :].mean(dim=1)
-            chunk_means.append(cm)
+            c_end = min(seq_len, (m + 1) * c)
+            cm = x[:, m * c : c_end, :].mean(dim=1)
+            cs = (0.5 * cm + 0.5 * x[:, c_end - 1, :]) if self.recency_summary else cm
+            chunk_summaries.append(cs)
             if m >= 1:
-                ctx_list.append(chunk_means[m - 1])
+                ctx_list.append(chunk_summaries[m - 1])
         ctxs = torch.stack(ctx_list, dim=1)  # (B, n_chunks, D)
 
         frag_logits = self.frag_router(ctxs)
@@ -487,7 +493,7 @@ class PagedFragmentMoELayer(nn.Module):
 
             # Schedule 1-chunk-ahead lookahead prefetch for chunk m + 2 from chunk m's summary.
             if m + 2 < n_chunks:
-                la_logits = self.lookahead_router(chunk_means[m].detach())
+                la_logits = self.lookahead_router(chunk_summaries[m].detach())
                 pred_frag = int(torch.argmax(la_logits[0]).item())
                 self._maybe_schedule_prefetch(pred_frag)
 
@@ -534,18 +540,27 @@ class _PagedBlock(nn.Module):
 
 
 class _StandaloneEagleDraftHead(nn.Module):
-    """Lightweight 1-layer EAGLE draft head matching ``SpineEagleDraftHead`` state dict."""
+    """Lightweight multi-layer EAGLE draft head matching ``SpineEagleDraftHead`` state dict."""
 
-    def __init__(self, d_model: int, n_heads: int, max_seq_len: int) -> None:
+    def __init__(self, d_model: int, n_heads: int, max_seq_len: int, n_layers: int = 1) -> None:
         super().__init__()
         self.d_model = d_model
+        self.n_layers = max(1, int(n_layers))
         self.fc_fuse = nn.Linear(2 * d_model, d_model, bias=False)
-        self.block = nn.Module()
-        self.block.ln1 = _RMSNorm(d_model)
-        self.block.attn = CausalSelfAttention(d_model, n_heads, max_seq_len=max_seq_len)
-        self.block.ln2 = _RMSNorm(d_model)
-        self.block.ffn = DenseFFNWrapper(d_model, d_model * 2)
+        self.block = self._make_block(d_model, n_heads, max_seq_len)
+        self.extra_blocks = nn.ModuleList(
+            [self._make_block(d_model, n_heads, max_seq_len) for _ in range(self.n_layers - 1)]
+        )
         self.ln_f = _RMSNorm(d_model)
+
+    @staticmethod
+    def _make_block(d_model: int, n_heads: int, max_seq_len: int) -> nn.Module:
+        blk = nn.Module()
+        blk.ln1 = _RMSNorm(d_model)
+        blk.attn = CausalSelfAttention(d_model, n_heads, max_seq_len=max_seq_len)
+        blk.ln2 = _RMSNorm(d_model)
+        blk.ffn = DenseFFNWrapper(d_model, d_model * 2)
+        return blk
 
     def forward_from_hidden(
         self,
@@ -555,10 +570,11 @@ class _StandaloneEagleDraftHead(nn.Module):
         lm_head: nn.Linear,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         emb = tok_emb(next_tok_ids).to(prev_hidden.dtype)
-        fused = self.fc_fuse(torch.cat([prev_hidden, emb], dim=-1))
-        h = fused + self.block.attn(self.block.ln1(fused))
-        ffn_out, _, _ = self.block.ffn(self.block.ln2(h))
-        h_out = h + ffn_out
+        h_out = self.fc_fuse(torch.cat([prev_hidden, emb], dim=-1))
+        for blk in (self.block, *self.extra_blocks):
+            h = h_out + blk.attn(blk.ln1(h_out))
+            ffn_out, _, _ = blk.ffn(blk.ln2(h))
+            h_out = h + ffn_out
         logits = lm_head(self.ln_f(h_out))
         return logits, h_out
 
@@ -589,6 +605,7 @@ class NVMePagedRachisRuntime(nn.Module):
         self.top_k = int(arch["top_k"])
         self.chunk_size = int(arch["chunk_size"])
         self.max_seq_len = int(arch["max_seq_len"])
+        self.recency_summary = bool(arch.get("recency_summary", False))
         self.max_active_frags_per_layer = max(1, int(max_active_frags_per_layer))
         self.precision = str(manifest["precision"])
 
@@ -608,6 +625,7 @@ class NVMePagedRachisRuntime(nn.Module):
                         entropy_thresh=float(ent_list[l_idx]),
                         pager=pager,
                         max_active_frags=self.max_active_frags_per_layer,
+                        recency_summary=self.recency_summary,
                     ),
                     self.d_model,
                     self.n_heads,
@@ -621,7 +639,10 @@ class NVMePagedRachisRuntime(nn.Module):
         self.lm_head.weight = self.tok_emb.weight
         self.draft_head: Optional[_StandaloneEagleDraftHead] = None
         if manifest.get("has_draft_head"):
-            self.draft_head = _StandaloneEagleDraftHead(self.d_model, self.n_heads, self.max_seq_len)
+            n_draft = int(manifest.get("n_draft_layers", 1))
+            self.draft_head = _StandaloneEagleDraftHead(
+                self.d_model, self.n_heads, self.max_seq_len, n_layers=n_draft
+            )
 
         tok_data = manifest.get("tokenizer")
         self.tokenizer: Optional[SimpleWordTokenizer] = (

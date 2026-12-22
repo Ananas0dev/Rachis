@@ -146,6 +146,82 @@ class TestV04Engine(unittest.TestCase):
                 f"LUT odd-col mismatch for dtype={dtype}",
             )
 
+    def test_v05_recency_causality_soft_anneal_and_2layer_eagle(self) -> None:
+        """Verify v0.5 recency_summary causality, soft_mix_alpha eval invariance, and 2L EAGLE."""
+        from rachis.v04_swap_engine import train_eagle_draft_head
+
+        torch.manual_seed(77)
+        model = RachisV04LM(
+            arch_kind="rachis_v04",
+            vocab_size=64,
+            n_layers=2,
+            d_model=32,
+            n_heads=4,
+            d_ff_exp=32,
+            num_experts=8,
+            num_frags=4,
+            top_k=2,
+            chunk_size=4,
+            max_seq_len=64,
+            aux_coef=0.001,
+            recency_summary=True,
+        )
+        bx = torch.randint(0, 64, (2, 12))
+
+        # Soft-to-hard annealing trains cleanly across alpha=1.0 -> 0.5 -> 0.0.
+        model.train()
+        for alpha in (1.0, 0.5, 0.0):
+            model.set_soft_mix_alpha(alpha)
+            _, loss, _ = model(bx, labels=bx)
+            self.assertTrue(torch.isfinite(loss).item())
+            loss.backward()
+            model.zero_grad(set_to_none=True)
+
+        # At eval(), soft_mix_alpha must have zero effect (always hard discrete masking).
+        model.eval()
+        model.set_soft_mix_alpha(1.0)
+        with torch.no_grad():
+            l_soft_eval = model(bx)
+        model.set_soft_mix_alpha(0.0)
+        with torch.no_grad():
+            l_hard_eval = model(bx)
+        self.assertEqual(float((l_soft_eval - l_hard_eval).abs().max().item()), 0.0)
+
+        # Strict chunk causality with recency_summary=True.
+        bx_b = bx.clone()
+        bx_b[:, 4:] = (bx_b[:, 4:] + 9) % 64
+        with torch.no_grad():
+            la = model(bx)
+            ma = [blk.ffn._last_frag_mask[:, :1, :].clone() for blk in model.blocks]
+            lb = model(bx_b)
+            mb = [blk.ffn._last_frag_mask[:, :1, :].clone() for blk in model.blocks]
+        for x_m, y_m in zip(ma, mb):
+            self.assertTrue(torch.equal(x_m, y_m))
+        self.assertLess(float((la[:, :4, :] - lb[:, :4, :]).abs().max().item()), 1e-5)
+
+        # 2-layer SpineEagleDraftHead + fixed per-token KL distillation loss (should NOT blow up!).
+        draft2 = SpineEagleDraftHead(model, n_layers=2)
+        env = {"device": "cpu", "amp_dtype": "none"}
+        meta = train_eagle_draft_head(
+            model, draft2, lambda: torch.randint(0, 64, (2, 12)), env=env, steps=5, lr=1e-3,
+            feat_loss_coef=0.5, use_cosine_lr=True,
+        )
+        self.assertEqual(meta["n_layers"], 2)
+        self.assertLess(meta["final_distill_loss"], 20.0)
+        self.assertIn("final_feat_loss", meta)
+
+        # Bit-exact speculative decode with 2-layer EAGLE draft head.
+        prompt = torch.randint(0, 64, (3,))
+        idx = prompt.unsqueeze(0)
+        expected = []
+        with torch.no_grad():
+            for _ in range(9):
+                nxt = int(torch.argmax(model(idx)[0, -1, :]).item())
+                expected.append(nxt)
+                idx = torch.cat([idx, torch.tensor([[nxt]])], dim=1)
+        res = speculative_generate_exact_v04(model, draft2, prompt, max_new_tokens=9, gamma=3)
+        self.assertEqual(res["tokens"], expected)
+
     def test_calibrate_and_lookahead_metrics(self) -> None:
         model = self._make_tiny_model("rachis_v04", seed=5)
         val_batches = [torch.randint(0, 64, (2, 16)) for _ in range(3)]
