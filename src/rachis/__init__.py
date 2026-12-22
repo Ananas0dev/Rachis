@@ -6,6 +6,7 @@ import importlib
 from typing import Any
 
 from .config import RachisConfig
+from .nvme_runtime import NVMePagedRachisRuntime, export_rachis_bundle
 from .personalization import SleepConsolidator, UserProfile, VerifiedExperience
 from .security import SAFE_ID_RE, safe_child_path, validate_safe_id
 from .topic_graph import ElasticVRAMBudget, SemanticTopicGraph
@@ -83,5 +84,7 @@ __all__ = [
     "measure_lookahead_hit_rate",
     "speculative_generate_exact_v04",
     "evaluate_hardware_matrix",
+    "export_rachis_bundle",
+    "NVMePagedRachisRuntime",
     *_LAZY_EXPORTS.keys(),
 ]

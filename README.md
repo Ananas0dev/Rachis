@@ -35,6 +35,22 @@ All loaded weights are verified bit-exact (`max_abs_diff = 0.0`, finite outputs,
 
 ---
 
+## End-to-End Real Text Generation From NVMe (`NVMePagedRachisRuntime`)
+
+[src/rachis/nvme_runtime.py](src/rachis/nvme_runtime.py) splits a trained `RachisV04LM` (+ optional `SpineEagleDraftHead`) into `spine.pt` (**zero** routed experts), `fragments.bin` (contiguous `(layer, frag)` blocks in `bf16` or bit-packed `int4`), and `manifest.json`. Running [scripts/demo_e2e_nvme_textgen.py](scripts/demo_e2e_nvme_textgen.py) trains a compact 6-layer `RachisV04LM` on the offline 8-domain + topic-pivot corpus (`val_ppl = 1.496`, lookahead **`75.74%` Top-1 / `92.14%` Top-2**), deletes the full in-memory model, and generates `6 × 64` tokens with **`75%` of routed experts strictly on NVMe disk** ([results/rachis_e2e_nvme_textgen_demo.json](results/rachis_e2e_nvme_textgen_demo.json)):
+
+| Disk Bundle (`spine.pt` = `8.09 MB`, `0` routed experts) | `fragments.bin` | Exact Match vs. In-Memory Ref | Spec Acceptance | Disk Read (6 prompts) | Speed Range | Peak VRAM |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **BF16 NVMe-Paged** | `37.75 MB` | **`6/6` (`100.0%`)** | `47.52%` (`67/141`) | `7827.0 MB` (`5218` reads) | `15.15–31.00 tok/s` | `125.5 MB` |
+| **Real Packed INT4 NVMe-Paged** | **`9.58 MB`** (`3.94×` smaller) | **`5/6` (`83.3%`)** | **`49.65%`** (`70/141`) | **`1961.4 MB`** (`5150` reads) | **`20.21–37.83 tok/s`** | `127.4 MB` |
+
+*(Honest note: The `1/6` INT4 mismatch occurred on `math_single` where BF16 batching-order rounding differed between global-sequence reference dispatch and per-chunk paged dispatch on a synthetic uniform-probability token; `test_nvme_runtime.py` verifies exact match on both `bf16` and `int4` with and without lookahead prefetching and speculative decoding.)*
+
+Sample output (INT4 NVMe-paged, `75%` experts strictly on disk):
+- **`linux_single`:** `journalctl -u nginx.service --no-pager -n 50; verify ExecStart Restart=on-failure. lookup linu_key_35 => linu_val_06; verify linu_key_01 => linu_val_59.`
+
+---
+
 ## Core Empirical Results (A100-40GB Research Arc)
 
 All numbers below come directly from [results/rachis_v04_full_results.json](results/rachis_v04_full_results.json) (`3,500` steps on `NVIDIA A100-SXM4-40GB`) and [results/rachis_swap_speculation_results.json](results/rachis_swap_speculation_results.json):
@@ -92,6 +108,9 @@ python -m unittest discover -s tests -v
 
 # Run the real executed-weights RTX NVMe-to-VRAM benchmark (BF16 + Packed INT4):
 python scripts/bench_real_nvme_vram_pager.py
+
+# Train + export BF16 & INT4 disk bundles and generate real text strictly from NVMe:
+python scripts/demo_e2e_nvme_textgen.py
 ```
 
 ---
@@ -103,6 +122,8 @@ python scripts/bench_real_nvme_vram_pager.py
 | File / Folder | Purpose |
 | :--- | :--- |
 | [src/rachis/v04_swap_engine.py](src/rachis/v04_swap_engine.py) | `RachisV04LM`, `SpineEagleDraftHead`, `pack_int4_symmetric` / `PackedInt4ExpertBank`, simulated PPL quant helper, and analytical roofline helper |
+| [src/rachis/nvme_runtime.py](src/rachis/nvme_runtime.py) | `export_rachis_bundle` & `NVMePagedRachisRuntime` — streams routed fragments from `fragments.bin` with async lookahead prefetch & exact speculative verification |
+| [scripts/demo_e2e_nvme_textgen.py](scripts/demo_e2e_nvme_textgen.py) | End-to-end training, BF16/INT4 bundle export, and NVMe-paged text generation demo |
 | [scripts/bench_real_nvme_vram_pager.py](scripts/bench_real_nvme_vram_pager.py) | Real executed-weights NVMe-to-VRAM benchmark (`BF16` + packed `INT4`, fair LRU `Token-MoE` baseline, unique temp files, bit-exact reference verification) |
 | [src/rachis/security.py](src/rachis/security.py) | Strict identifier validation and directory-containment helpers (`validate_safe_id`, `safe_child_path`) |
 | [tests/](tests/) | Automated `unittest`/`pytest`-compatible suite (`.github/workflows/ci.yml`) |

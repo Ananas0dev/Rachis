@@ -137,6 +137,35 @@ class SimpleWordTokenizer:
     def encode(self, text: str) -> list[int]:
         return [self.stoi.get(tok, self.unk_id) for tok in _tokenize_raw(text)]
 
+    def decode(self, ids: list[int], skip_special_tokens: bool = True) -> str:
+        specials = {self.pad_id, self.bos_id, self.eos_id} if skip_special_tokens else set()
+        toks = [
+            self.itos[int(i)] if 0 <= int(i) < len(self.itos) else self.unk_token
+            for i in ids
+            if int(i) not in specials
+        ]
+        text = " ".join(toks)
+        return re.sub(r"\s+([.,;?!)\]])", r"\1", re.sub(r"([(\[])\s+", r"\1", text))
+
+    def to_dict(self) -> dict:
+        return {"itos": list(self.itos)}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "SimpleWordTokenizer":
+        itos = [str(t) for t in data["itos"]]
+        tok = cls.__new__(cls)
+        tok.pad_token = "<pad>"
+        tok.unk_token = "<unk>"
+        tok.bos_token = "<bos>"
+        tok.eos_token = "<eos>"
+        tok.itos = itos
+        tok.stoi = {t: i for i, t in enumerate(itos)}
+        tok.pad_id = tok.stoi.get("<pad>", 0)
+        tok.unk_id = tok.stoi.get("<unk>", 1)
+        tok.bos_id = tok.stoi.get("<bos>", 2)
+        tok.eos_id = tok.stoi.get("<eos>", 3)
+        return tok
+
 
 @dataclass
 class Phase3Dataset:
