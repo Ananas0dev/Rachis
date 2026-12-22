@@ -18,6 +18,7 @@ from __future__ import annotations
 import contextlib
 import math
 import time
+from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 import numpy as np
@@ -198,8 +199,142 @@ def _dispatch_sparse_experts(
     return out
 
 
+def pack_int4_symmetric(w: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+    """Pack floating-point weights into genuine bit-packed symmetric INT4 storage.
+
+    Quantizes along the last dimension into signed integers in ``[-7, 7]`` with a
+    per-row scale factor, shifts values to unsigned nibbles ``[1, 15]``, and packs
+    two columns per ``uint8`` byte. Odd last dimensions are padded by 1 zero column.
+
+    Returns ``(packed_uint8, scale_bf16)``.
+    """
+    wf = w.float()
+    if wf.shape[-1] % 2 != 0:
+        wf = F.pad(wf, (0, 1), mode="constant", value=0.0)
+    scale = wf.abs().amax(dim=-1, keepdim=True).clamp_min(1e-8) / 7.0
+    q = torch.clamp(torch.round(wf / scale), -7.0, 7.0).to(torch.int8)
+    u = (q + 8).to(torch.uint8)
+    packed = (u[..., 0::2] << 4) | (u[..., 1::2] & 0x0F)
+    return packed.contiguous(), scale.to(torch.bfloat16).contiguous()
+
+
+_INT4_LUT_CACHE: Dict[Tuple[str, torch.dtype], torch.Tensor] = {}
+
+
+def _get_int4_lut(device: torch.device, dtype: torch.dtype) -> torch.Tensor:
+    """Return a cached (256, 2) LUT mapping uint8 bytes to signed INT4 nibble pairs in ``dtype``."""
+    key = (str(device), dtype)
+    lut = _INT4_LUT_CACHE.get(key)
+    if lut is None:
+        byte_vals = torch.arange(256, device=device, dtype=torch.int32)
+        hi = (((byte_vals >> 4) & 0x0F) - 8).to(dtype)
+        lo = ((byte_vals & 0x0F) - 8).to(dtype)
+        lut = torch.stack([hi, lo], dim=-1).contiguous()
+        _INT4_LUT_CACHE[key] = lut
+    return lut
+
+
+def unpack_int4_symmetric(
+    packed: torch.Tensor,
+    scale: torch.Tensor,
+    dtype: torch.dtype = torch.bfloat16,
+    orig_cols: Optional[int] = None,
+) -> torch.Tensor:
+    """Unpack bit-packed symmetric INT4 weights back to ``dtype`` via cached 256-entry LUT."""
+    lut = _get_int4_lut(packed.device, dtype)
+    unpacked = lut[packed.to(torch.int32)].reshape(*packed.shape[:-1], packed.shape[-1] * 2)
+    if orig_cols is not None and unpacked.shape[-1] != orig_cols:
+        unpacked = unpacked[..., :orig_cols]
+    return unpacked * scale.to(dtype)
+
+
+@dataclass
+class PackedInt4ExpertBank:
+    """Genuine bit-packed INT4 storage for a routed MoE expert weight bank.
+
+    Stores ``w_gate``, ``w_up``, and ``w_down`` as packed ``uint8`` nibble tensors
+    alongside BF16 per-row scales, achieving ~3.98x smaller storage than BF16.
+    """
+
+    gate_packed: torch.Tensor
+    gate_scale: torch.Tensor
+    gate_orig_cols: int
+    up_packed: torch.Tensor
+    up_scale: torch.Tensor
+    up_orig_cols: int
+    down_packed: torch.Tensor
+    down_scale: torch.Tensor
+    down_orig_cols: int
+
+    @classmethod
+    def from_weights(
+        cls,
+        w_gate: torch.Tensor,
+        w_up: torch.Tensor,
+        w_down: torch.Tensor,
+    ) -> "PackedInt4ExpertBank":
+        gp, gs = pack_int4_symmetric(w_gate)
+        up, us = pack_int4_symmetric(w_up)
+        dp, ds = pack_int4_symmetric(w_down)
+        return cls(
+            gate_packed=gp,
+            gate_scale=gs,
+            gate_orig_cols=int(w_gate.shape[-1]),
+            up_packed=up,
+            up_scale=us,
+            up_orig_cols=int(w_up.shape[-1]),
+            down_packed=dp,
+            down_scale=ds,
+            down_orig_cols=int(w_down.shape[-1]),
+        )
+
+    @property
+    def nbytes(self) -> int:
+        return sum(
+            t.numel() * t.element_size()
+            for t in (
+                self.gate_packed,
+                self.gate_scale,
+                self.up_packed,
+                self.up_scale,
+                self.down_packed,
+                self.down_scale,
+            )
+        )
+
+    def dequantize_expert(
+        self,
+        expert_idx: int,
+        dtype: torch.dtype = torch.bfloat16,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        wg = unpack_int4_symmetric(
+            self.gate_packed[expert_idx],
+            self.gate_scale[expert_idx],
+            dtype=dtype,
+            orig_cols=self.gate_orig_cols,
+        )
+        wu = unpack_int4_symmetric(
+            self.up_packed[expert_idx],
+            self.up_scale[expert_idx],
+            dtype=dtype,
+            orig_cols=self.up_orig_cols,
+        )
+        wd = unpack_int4_symmetric(
+            self.down_packed[expert_idx],
+            self.down_scale[expert_idx],
+            dtype=dtype,
+            orig_cols=self.down_orig_cols,
+        )
+        return wg, wu, wd
+
+
 def _fake_quant_tensor(w: torch.Tensor, mode: str) -> torch.Tensor:
-    """Symmetric per-slice INT4 or BitNet 1.58-bit ternary fake-quantization."""
+    """Symmetric per-slice INT4 or BitNet 1.58-bit ternary simulated (fake) quantization.
+
+    Quantizes and immediately dequantizes back to ``w.dtype``. Use ONLY for
+    perplexity/accuracy ablation—this does NOT reduce memory or improve speed.
+    For real compressed storage, use ``pack_int4_symmetric`` / ``PackedInt4ExpertBank``.
+    """
     wf = w.float()
     if mode == "q4":
         scale = wf.abs().amax(dim=-1, keepdim=True).clamp_min(1e-8) / 7.0
@@ -528,7 +663,13 @@ class RachisV04LM(nn.Module):
 
     @contextlib.contextmanager
     def quantized_fragments(self, mode: str) -> Iterator[None]:
-        """Temporarily apply non-destructive Q4 or 1.58-bit ternary quant to routed experts."""
+        """Simulated (fake-quant) perplexity evaluation ONLY for routed experts.
+
+        Weights remain in their original dtype/footprint in VRAM (values are
+        quantized and immediately dequantized back). This context manager does
+        NOT measure VRAM savings or inference speedups—use
+        ``pack_int4_symmetric`` / ``PackedInt4ExpertBank`` for real packed INT4 storage.
+        """
         backups: List[Tuple[nn.Parameter, torch.Tensor]] = []
         try:
             with torch.no_grad():
@@ -543,6 +684,8 @@ class RachisV04LM(nn.Module):
             with torch.no_grad():
                 for p, orig in backups:
                     p.data.copy_(orig)
+
+    fake_quantized_fragments = quantized_fragments
 
 
 @torch.no_grad()
@@ -780,7 +923,14 @@ def evaluate_hardware_matrix(
     acc_per_swap: float,
     lookahead_hit_pct: float,
 ) -> List[Dict[str, Any]]:
-    """General 6-environment physics matrix comparing 549B Q4 vs 1.58-bit/Q2 VRAM-resident RACHIS."""
+    """Analytical bandwidth roofline projection (NOT measured 549B inference).
+
+    Simplifying assumptions:
+      - Models a hypothetical from-scratch 549B Fragment-Native MoE checkpoint.
+      - Uses simple bytes/bandwidth formulas for active fragment transfers only.
+      - Ignores KV-cache memory/bandwidth, attention & shared-expert Spine compute,
+        dequantization kernel overhead, and filesystem/OS tail latencies.
+    """
     envs = [
         {"name": "Laptop_4GB",      "vram_gb": 4,  "ram_gb": 16, "vram_bw": 192.0, "ram_bw": 40.0,  "nvme_gbps": 3.5},
         {"name": "Budget_6GB",      "vram_gb": 6,  "ram_gb": 16, "vram_bw": 288.0, "ram_bw": 48.0,  "nvme_gbps": 5.0},

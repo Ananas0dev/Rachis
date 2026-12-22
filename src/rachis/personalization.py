@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from .security import safe_child_path, validate_safe_id
+
 
 @dataclass
 class UserProfile:
@@ -57,10 +59,11 @@ class UserProfile:
 
     def save(self, directory: Path) -> Path:
         """Persist profile metadata to local JSON storage."""
+        safe_user_id = validate_safe_id(self.user_id, label="user_id")
         directory.mkdir(parents=True, exist_ok=True)
-        path = directory / f"{self.user_id}.json"
+        path = safe_child_path(directory, f"{safe_user_id}.json")
         payload = {
-            "user_id": self.user_id,
+            "user_id": safe_user_id,
             "skill_affinities": self.skill_affinities,
             "interaction_count": self.interaction_count,
             "delta_version": self.delta_version,
@@ -76,9 +79,10 @@ class UserProfile:
     @classmethod
     def load(cls, directory: Path, user_id: str) -> "UserProfile":
         """Load an existing profile or initialize a fresh one."""
-        path = directory / f"{user_id}.json"
+        safe_user_id = validate_safe_id(user_id, label="user_id")
+        path = safe_child_path(directory, f"{safe_user_id}.json")
         if not path.exists():
-            return cls(user_id=user_id)
+            return cls(user_id=safe_user_id)
         data = json.loads(path.read_text(encoding="utf-8"))
         raw_edges = data.get("topic_edges", {})
         parsed_edges = {
@@ -125,7 +129,11 @@ class ConsolidationReport:
 
 
 class SleepConsolidator:
-    """Applies verified-only updates with canary regression rollback (Invariant 4)."""
+    """Consolidates routing prior affinities with canary regression rollback.
+
+    NOTE: This operates strictly on ``UserProfile.skill_affinities`` (lightweight JSON
+    routing priors). It does NOT train, update, or roll back neural network weights.
+    """
 
     def __init__(self, canary_max_regression: float = 0.02) -> None:
         self.canary_max_regression = canary_max_regression
@@ -137,9 +145,17 @@ class SleepConsolidator:
         baseline_canary_score: float,
         canary_fn: Callable[[dict[str, float]], float],
         candidate_delta: dict[str, float] | None = None,
+        verifier_fn: Callable[[VerifiedExperience], bool] | None = None,
     ) -> ConsolidationReport:
-        """Filter unverified experiences, evaluate canary suite, and commit or roll back."""
-        verified_items = [exp for exp in experiences if exp.verified]
+        """Filter experiences, evaluate canary suite, and commit or roll back routing priors.
+
+        When ``verifier_fn`` is supplied, every experience must pass ``verifier_fn(exp)``
+        instead of trusting the raw ``exp.verified`` boolean flag alone.
+        """
+        if verifier_fn is not None:
+            verified_items = [exp for exp in experiences if bool(verifier_fn(exp))]
+        else:
+            verified_items = [exp for exp in experiences if exp.verified]
         rejected_count = len(experiences) - len(verified_items)
 
         if not verified_items:
@@ -159,10 +175,19 @@ class SleepConsolidator:
             for exp in verified_items:
                 delta_update[exp.skill_id] = delta_update.get(exp.skill_id, 0.0) + 0.1
 
-        candidate_score = float(canary_fn(delta_update))
+        affinities_snapshot = dict(profile.skill_affinities)
+        interaction_snapshot = profile.interaction_count
+        try:
+            candidate_score = float(canary_fn(delta_update))
+        except Exception:
+            profile.skill_affinities = affinities_snapshot
+            profile.interaction_count = interaction_snapshot
+            raise
         regression = baseline_canary_score - candidate_score
 
         if regression > self.canary_max_regression:
+            profile.skill_affinities = affinities_snapshot
+            profile.interaction_count = interaction_snapshot
             profile.delta_history.append(
                 {
                     "version": profile.delta_version,
@@ -184,7 +209,7 @@ class SleepConsolidator:
                 resulting_version=profile.delta_version,
                 reason=(
                     f"Canary regression {regression:.4f} exceeded max "
-                    f"{self.canary_max_regression:.4f}; rolled back to v{profile.delta_version}."
+                    f"{self.canary_max_regression:.4f}; rolled back routing priors to v{profile.delta_version}."
                 ),
             )
 
@@ -210,5 +235,5 @@ class SleepConsolidator:
             committed=True,
             rolled_back=False,
             resulting_version=profile.delta_version,
-            reason=f"Committed delta v{profile.delta_version} (canary={candidate_score:.4f}).",
+            reason=f"Committed routing-prior delta v{profile.delta_version} (canary={candidate_score:.4f}).",
         )

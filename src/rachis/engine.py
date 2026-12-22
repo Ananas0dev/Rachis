@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 import time
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from .config import RachisConfig
 from .crown import CrownRouter, MountPlan
 from .mmu import MountTelemetry, WeightMMU
 from .personalization import UserProfile
+from .security import safe_child_path, validate_safe_id
 
 NEED_SKILL_PATTERN = re.compile(r"<NEED_SKILL:\s*([a-zA-Z0-9_\-]+)>")
 NEUTRAL_SYSTEM_PROMPT = "You are a concise, helpful assistant."
@@ -69,7 +71,7 @@ class RachisEngine:
         self.tokenizer = None
         self.base_model = None
         self.peft_model: PeftModel | None = None
-        self._loaded_peft_adapters: set[str] = set()
+        self._loaded_peft_adapters: OrderedDict[str, None] = OrderedDict()
 
     def load_frozen_spine(self, local_files_only: bool = True, load_in_4bit: bool = False) -> None:
         """Load the immutable Rachis Core strictly from local HF cache (Invariant 1)."""
@@ -131,21 +133,57 @@ class RachisEngine:
             ties_density=self.config.ties_trim_density,
         )
 
+    def _evict_peft_adapter(self, skill_id: str) -> None:
+        """Delete an evicted LoRA adapter from ``self.peft_model`` so VRAM is actually freed."""
+        if skill_id in self._loaded_peft_adapters:
+            self._loaded_peft_adapters.pop(skill_id, None)
+            if self.peft_model is not None and hasattr(self.peft_model, "delete_adapter"):
+                self.peft_model.delete_adapter(skill_id)
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
     def mount_peft_adapters(
         self,
         skill_ids: list[str],
         l3_peft_dir: Path | None = None,
     ) -> list[MountTelemetry]:
-        """Mount real PEFT LoRA adapters onto the frozen Rachis Core via WeightMMU."""
+        """Mount real PEFT LoRA adapters onto the frozen Rachis Core without duplicate VRAM copies.
+
+        Enforces ``self.mmu.l1_max_slots`` (or ``len(skill_ids)`` if larger) on the live
+        ``PeftModel`` adapter set by evicting least-recently-used inactive adapters via
+        ``peft_model.delete_adapter(...)``, and tracks L1/L2/L3 telemetry in ``WeightMMU``
+        without allocating a second redundant GPU copy in ``self.mmu.l1_vram``.
+        """
         if self.base_model is None:
             raise RuntimeError("Rachis Core is not loaded. Call load_frozen_spine() first.")
         peft_root = Path(l3_peft_dir) if l3_peft_dir is not None else self.mmu.l3_store_dir
+        safe_ids = [validate_safe_id(sid, label="skill_id") for sid in skill_ids]
+        slot_limit = max(len(safe_ids), self.mmu.l1_max_slots)
 
         telemetries: list[MountTelemetry] = []
-        for sid in skill_ids:
-            telemetries.append(self.mmu.mount(sid))
-            adapter_dir = peft_root / sid
-            if sid not in self._loaded_peft_adapters:
+        for sid in safe_ids:
+            adapter_dir = safe_child_path(peft_root, sid)
+            adapter_file = safe_child_path(adapter_dir, "adapter_model.safetensors")
+            payload_mb = (
+                adapter_file.stat().st_size / (1024.0 * 1024.0)
+                if adapter_file.exists()
+                else 0.0
+            )
+
+            if sid in self._loaded_peft_adapters:
+                self._loaded_peft_adapters.move_to_end(sid)
+            else:
+                # Evict LRU adapters not in the current mount batch before loading a new one.
+                protected = set(safe_ids)
+                while len(self._loaded_peft_adapters) >= slot_limit:
+                    victim = next(
+                        (k for k in self._loaded_peft_adapters.keys() if k not in protected),
+                        None,
+                    )
+                    if victim is None:
+                        break
+                    self._evict_peft_adapter(victim)
+
                 if self.peft_model is None:
                     self.peft_model = PeftModel.from_pretrained(
                         self.base_model,
@@ -159,14 +197,22 @@ class RachisEngine:
                         adapter_name=sid,
                         is_trainable=False,
                     )
-                self._loaded_peft_adapters.add(sid)
+                self._loaded_peft_adapters[sid] = None
+
+            telemetries.append(
+                self.mmu.track_external_l1_mount(
+                    sid,
+                    payload_mb=payload_mb,
+                    max_slots_override=slot_limit,
+                )
+            )
 
         assert self.peft_model is not None
-        if len(skill_ids) == 1:
-            self.peft_model.set_adapter(skill_ids[0])
+        if len(safe_ids) == 1:
+            self.peft_model.set_adapter(safe_ids[0])
         else:
             # Disjoint target modules (MLP vs Attention) can run simultaneously via base_model.set_adapter.
-            self.peft_model.base_model.set_adapter(skill_ids)
+            self.peft_model.base_model.set_adapter(safe_ids)
         self.peft_model.eval()
         return telemetries
 

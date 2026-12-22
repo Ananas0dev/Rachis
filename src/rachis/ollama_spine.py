@@ -1,4 +1,10 @@
-"""Phase 4: Upgraded Local Spine Engine backed by G:\\LMmodels via Ollama + Crown/MMU Pages."""
+"""Legacy Phase 4 prototype: Ollama Spine with host-RAM prompt-card context caching.
+
+NOTE: This module does NOT perform GPU VRAM weight paging of adapter tensors. Its
+``_l1_cards`` / ``_l2_cards`` dicts cache small JSON/text prompt cards in host RAM and
+inject them into the system prompt. For real GPU VRAM weight paging of MoE experts, see
+``scripts/bench_real_nvme_vram_pager.py`` and ``src/rachis/v04_swap_engine.py``.
+"""
 
 from __future__ import annotations
 
@@ -16,6 +22,7 @@ from .engine import GenerationResult
 from .jit import _ollama_request
 from .mmu import MountTelemetry
 from .personalization import UserProfile
+from .security import safe_child_path, validate_safe_id
 from .topic_graph import ElasticVRAMBudget, SemanticTopicGraph
 
 DEFAULT_SPINE_MODEL = "ministral-3-3b-instruct-2512-q4-k-m:latest"
@@ -137,28 +144,39 @@ class OllamaRachisEngine:
             pass
 
     def _card_path(self, skill_id: str) -> Path:
-        return self.l3_store_dir / skill_id / "skill_card.json"
+        safe_id = validate_safe_id(skill_id, label="skill_id")
+        return safe_child_path(self.l3_store_dir, safe_id, "skill_card.json")
 
     def _read_card_text(self, skill_id: str) -> str:
-        card_file = self._card_path(skill_id)
-        meta_file = self.l3_store_dir / skill_id / "skill_meta.json"
+        safe_id = validate_safe_id(skill_id, label="skill_id")
+        card_file = self._card_path(safe_id)
+        meta_file = safe_child_path(self.l3_store_dir, safe_id, "skill_meta.json")
         parts: list[str] = []
-        desc = self.crown.skill_map.get(skill_id)
+        desc = self.crown.skill_map.get(safe_id)
         if desc is not None:
-            parts.append(f"Semantic Page [{desc.name}]: {desc.description}")
+            parts.append(f"Prompt Card [{desc.name}]: {desc.description}")
             if desc.keywords:
                 parts.append("Keywords: " + ", ".join(desc.keywords[:12]))
         if card_file.exists():
             data = json.loads(card_file.read_text(encoding="utf-8"))
             if data.get("summary"):
                 parts.append(str(data["summary"]))
-            if data.get("facts"):
-                parts.append("Verified Facts: " + " | ".join(str(x) for x in data["facts"]))
+            is_verified = data.get("verified") is True
+            notes = data.get("notes") or data.get("facts")
+            if notes:
+                joined = " | ".join(str(x) for x in notes)
+                if is_verified and data.get("facts"):
+                    parts.append("Facts: " + joined)
+                else:
+                    parts.append(
+                        "Unverified Notes (model-generated; verify before relying on specific facts/commands): "
+                        + joined
+                    )
         elif meta_file.exists():
             meta = json.loads(meta_file.read_text(encoding="utf-8"))
             if meta.get("description"):
                 parts.append(str(meta["description"]))
-        return "\n".join(parts) if parts else f"Active Semantic Page: {skill_id}"
+        return "\n".join(parts) if parts else f"Active Prompt Card: {safe_id}"
 
     def _put_l1(self, skill_id: str, card: str) -> None:
         self._l1_cards[skill_id] = card
@@ -173,6 +191,7 @@ class OllamaRachisEngine:
             self._l2_cards.popitem(last=False)
 
     def _mount_skill_card(self, skill_id: str) -> tuple[str, MountTelemetry]:
+        """Load a JSON/text prompt card from the host-RAM cache (not GPU VRAM weights)."""
         t0 = time.perf_counter()
         if skill_id in self._l1_cards:
             card = self._l1_cards[skill_id]
@@ -202,6 +221,7 @@ class OllamaRachisEngine:
         return card, tel
 
     def prefetch_skill_card_to_l1(self, skill_id: str) -> None:
+        """Warm a JSON/text prompt card into the hot host-RAM dict cache."""
         if skill_id in self._l1_cards or skill_id == "base_core":
             return
         card = self._l2_cards.get(skill_id) or self._read_card_text(skill_id)
@@ -209,6 +229,7 @@ class OllamaRachisEngine:
         self._put_l1(skill_id, card)
 
     def prefetch_skill_card_to_l2(self, skill_id: str) -> None:
+        """Warm a JSON/text prompt card into the secondary host-RAM dict cache."""
         if skill_id in self._l1_cards or skill_id in self._l2_cards or skill_id == "base_core":
             return
         self._put_l2(skill_id, self._read_card_text(skill_id))
@@ -402,14 +423,15 @@ class OllamaRachisEngine:
         topic: str,
         trigger_prompt: str | None = None,
     ) -> dict:
-        """Synthesize & persist a lightweight Semantic Page card on disk in seconds."""
+        """Synthesize & persist a lightweight unverified prompt-card draft on disk."""
         t0 = time.perf_counter()
         sid = re.sub(r"[^a-zA-Z0-9_]+", "_", skill_id.strip().lower()).strip("_") or "jit_skill"
+        sid = validate_safe_id(sid, label="skill_id")
         synth_prompt = (
             f"Create a concise technical reference card for topic '{topic}'.\n"
             f"Trigger context: {trigger_prompt or topic}\n"
             "Output ONLY JSON with keys: name (short title), summary (2 sentences), "
-            "keywords (list of 6-10 lowercase keywords), facts (list of 4 concise verified facts/commands)."
+            "keywords (list of 6-10 lowercase keywords), notes (list of 4 concise reference notes/commands)."
         )
         raw, _, _, _ = self._call_chat(
             model_name=self.spine_model,
@@ -428,12 +450,18 @@ class OllamaRachisEngine:
                 "name": sid.replace("_", " ").title(),
                 "summary": topic,
                 "keywords": re.findall(r"[a-z0-9_]+", topic.lower())[:8],
-                "facts": [raw[:300]],
+                "notes": [raw[:300]],
             }
+        # Never mark unchecked model-generated text as verified.
+        if "facts" in parsed and "notes" not in parsed:
+            parsed["notes"] = parsed.pop("facts")
+        parsed["verified"] = False
 
-        skill_dir = self.l3_store_dir / sid
+        skill_dir = safe_child_path(self.l3_store_dir, sid)
         skill_dir.mkdir(parents=True, exist_ok=True)
-        (skill_dir / "skill_card.json").write_text(json.dumps(parsed, indent=2), encoding="utf-8")
+        safe_child_path(skill_dir, "skill_card.json").write_text(
+            json.dumps(parsed, indent=2), encoding="utf-8"
+        )
 
         kws = [str(k).lower() for k in parsed.get("keywords", []) if str(k).strip()]
         desc = SkillDescriptor(
@@ -450,7 +478,7 @@ class OllamaRachisEngine:
             "description": desc.description,
             "keywords": desc.keywords,
         }
-        (skill_dir / "skill_meta.json").write_text(
+        safe_child_path(skill_dir, "skill_meta.json").write_text(
             json.dumps(meta_payload, indent=2), encoding="utf-8"
         )
         self.crown.register_skill(desc)

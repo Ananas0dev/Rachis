@@ -1,4 +1,9 @@
-"""Weighted Semantic Topic-Graph Waiter, Topic-Shift History Isolation & Elastic VRAM Scaling."""
+"""Heuristic topic co-activation graph, topic-shift history isolation, and elastic slot budgets.
+
+NOTE: ``SemanticTopicGraph`` is a lightweight heuristic combining a small hand-authored
+default prior edge table (``DEFAULT_BASE_EDGES``) with per-user EMA transition counts.
+It is NOT a learned embedding or external knowledge graph.
+"""
 
 from __future__ import annotations
 
@@ -65,7 +70,7 @@ DEFAULT_BASE_EDGES: dict[tuple[str, str], float] = {
 
 
 class SemanticTopicGraph:
-    """History-, personality-, and co-activation-aware Waiter for Semantic Page prefetching."""
+    """Lightweight heuristic co-activation graph (hand-authored priors + EMA transition counts)."""
 
     def __init__(self, base_edges: dict[tuple[str, str], float] | None = None) -> None:
         self.base_edges: dict[str, dict[str, float]] = {}

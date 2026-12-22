@@ -1,46 +1,172 @@
 {
-  "experiment": "rachis_real_pc_nvme_vram_bench",
+  "experiment": "rachis_real_pc_nvme_vram_bench_v2",
+  "methodology": "Apples-to-apples executed-weights benchmark: all modes run the exact same model dimensions, token count, pinned Spine, and top_k=2 SwiGLU expert FLOPs using weights streamed from NVMe. Token-MoE gets a fair per-layer LRU cache with identical VRAM capacity to RACHIS v0.4 double-buffering (2 fragments). Uses unique mkstemp temp files and verifies bit-exact match against an independent direct-read reference.",
   "hardware": {
     "gpu_name": "NVIDIA GeForce RTX 4070 SUPER",
     "vram_total_gb": 12.88,
-    "peak_vram_used_mb": 2192.1,
-    "file_size_gib": 16,
-    "fragment_size_gib": 1.0,
-    "direct_io_no_buffering": true,
     "drive": "G:"
   },
-  "raw_bandwidth": {
-    "nvme_seq_write_gb_s": 4.8,
-    "nvme_seq_read_gb_s": 2.43,
-    "pcie_h2d_dma_gb_s": 24.54,
-    "gpu_only_vram_tok_s": 1998.2
+  "model_config": {
+    "n_layers": 20,
+    "d_model": 2048,
+    "d_ff_exp": 1024,
+    "num_experts": 64,
+    "num_frags": 16,
+    "experts_per_frag": 4,
+    "top_k": 2,
+    "chunk_size": 32,
+    "n_tokens": 64
   },
-  "end_to_end_results": {
-    "token_moe_scattered": {
-      "tokens_run": 32,
-      "bytes_read_per_tok_mib": 128,
-      "elapsed_s": 1.376,
-      "tok_s": 23.26
+  "packed_int4_vs_bf16": {
+    "file_size_compression_x": 3.984,
+    "peak_vram_ratio_x": 2.876,
+    "unpack_on_swap_peak_vram_ratio_x": 1.222,
+    "bf16_file_gib": 15.0,
+    "int4_file_gib": 3.765,
+    "bf16_peak_vram_mb": 2168.2,
+    "int4_peak_vram_mb": 754.0,
+    "int4_unpack_on_swap_peak_vram_mb": 1774.1
+  },
+  "results": {
+    "bf16": {
+      "precision": "bf16",
+      "file_size_gib": 15.0,
+      "file_size_gb": 16.106,
+      "fragment_size_mib": 960.0,
+      "expert_size_mib": 12.0,
+      "direct_io_write": true,
+      "direct_io_read": true,
+      "peak_vram_allocated_mb": 2168.2,
+      "verification": {
+        "weights_used_verified": true,
+        "is_finite": true,
+        "max_abs_diff": 0.0,
+        "frag_change_diff": 6.902344,
+        "output_checksum_a": "712f503578b2e2e1",
+        "output_checksum_b": "337f9d9a64120965",
+        "mode_b_vs_c_max_abs_diff": 0.0,
+        "mode_b_checksum": "aa356e659f4876a3",
+        "mode_c_checksum": "aa356e659f4876a3",
+        "mode_a_checksum": "693e918d4808e76d"
+      },
+      "raw_bandwidth": {
+        "nvme_seq_write_gb_s": 3.66,
+        "nvme_seq_read_gb_s": 3.79,
+        "pcie_h2d_dma_gb_s": 23.31,
+        "pure_vram_compute_tok_s": 109.46
+      },
+      "end_to_end": {
+        "token_moe_lru": {
+          "tokens_run": 64,
+          "lru_slots_per_layer": 8,
+          "cache_hits": 311,
+          "cache_misses": 2249,
+          "cache_hit_rate_pct": 12.15,
+          "nvme_bytes_read_gib": 26.355,
+          "nvme_read_gb_s": 5.04,
+          "elapsed_s": 9.418,
+          "tok_s": 6.8
+        },
+        "rachis_k1_sync": {
+          "tokens_run": 64,
+          "swaps": 1,
+          "nvme_bytes_read_gib": 0.938,
+          "nvme_read_gb_s": 5.22,
+          "elapsed_s": 0.885,
+          "tok_s": 72.32,
+          "speedup_vs_token_moe_x": 10.64
+        },
+        "rachis_v04_async": {
+          "tokens_run": 64,
+          "swaps": 1,
+          "nvme_bytes_read_gib": 0.938,
+          "elapsed_s": 0.685,
+          "tok_s": 93.4,
+          "speedup_vs_token_moe_x": 13.74,
+          "bg_swap_total_ms": 324.5,
+          "stall_wait_ms": 0.0,
+          "hidden_swap_ms": 324.5,
+          "hidden_swap_pct": 100.0
+        }
+      }
     },
-    "rachis_k1_sync_swap": {
-      "tokens_run": 96,
-      "swaps": 1,
-      "swap_bytes_gib": 1.0,
-      "elapsed_s": 0.382,
-      "tok_s": 251.22,
-      "speedup_vs_token_moe_x": 10.8
-    },
-    "rachis_v04_async_prefetch": {
-      "tokens_run": 96,
-      "swaps": 1,
-      "swap_bytes_gib": 1.0,
-      "elapsed_s": 0.369,
-      "tok_s": 260.49,
-      "speedup_vs_token_moe_x": 11.2,
-      "bg_swap_total_ms": 334.8,
-      "stall_wait_ms": 319.6,
-      "hidden_swap_ms": 15.2,
-      "hidden_swap_pct": 4.5
+    "int4": {
+      "precision": "int4",
+      "file_size_gib": 3.765,
+      "file_size_gb": 4.042,
+      "fragment_size_mib": 240.94,
+      "expert_size_mib": 3.012,
+      "direct_io_write": true,
+      "direct_io_read": true,
+      "peak_vram_allocated_mb": 754.0,
+      "verification": {
+        "weights_used_verified": true,
+        "is_finite": true,
+        "max_abs_diff": 0.0,
+        "frag_change_diff": 8.03125,
+        "output_checksum_a": "b0948b1adf032797",
+        "output_checksum_b": "dd4a0e9d02f295e4",
+        "mode_b_vs_c_max_abs_diff": 0.0,
+        "mode_b_checksum": "40a7dbcaf7c19c38",
+        "mode_c_checksum": "40a7dbcaf7c19c38",
+        "mode_a_checksum": "1889d0acc0a44c60",
+        "mode_c_vs_d_max_abs_diff": 0.0,
+        "mode_d_checksum": "40a7dbcaf7c19c38"
+      },
+      "raw_bandwidth": {
+        "nvme_seq_write_gb_s": 3.34,
+        "nvme_seq_read_gb_s": 3.61,
+        "pcie_h2d_dma_gb_s": 23.43,
+        "pure_vram_compute_tok_s": 58.15
+      },
+      "end_to_end": {
+        "token_moe_lru": {
+          "tokens_run": 64,
+          "lru_slots_per_layer": 8,
+          "cache_hits": 311,
+          "cache_misses": 2249,
+          "cache_hit_rate_pct": 12.15,
+          "nvme_bytes_read_gib": 6.615,
+          "nvme_read_gb_s": 4.32,
+          "elapsed_s": 3.731,
+          "tok_s": 17.16
+        },
+        "rachis_k1_sync": {
+          "tokens_run": 64,
+          "swaps": 1,
+          "nvme_bytes_read_gib": 0.235,
+          "nvme_read_gb_s": 5.25,
+          "elapsed_s": 1.074,
+          "tok_s": 59.6,
+          "speedup_vs_token_moe_x": 3.47
+        },
+        "rachis_v04_async": {
+          "tokens_run": 64,
+          "swaps": 1,
+          "nvme_bytes_read_gib": 0.235,
+          "elapsed_s": 0.975,
+          "tok_s": 65.62,
+          "speedup_vs_token_moe_x": 3.83,
+          "bg_swap_total_ms": 83.3,
+          "stall_wait_ms": 0.0,
+          "hidden_swap_ms": 83.3,
+          "hidden_swap_pct": 100.0
+        },
+        "rachis_v04_async_unpack_on_swap": {
+          "tokens_run": 64,
+          "swaps": 1,
+          "nvme_bytes_read_gib": 0.235,
+          "elapsed_s": 0.611,
+          "tok_s": 104.69,
+          "speedup_vs_token_moe_x": 6.1,
+          "bg_swap_total_ms": 76.3,
+          "stall_wait_ms": 0.0,
+          "unpack_ms": 20.4,
+          "hidden_swap_ms": 76.3,
+          "hidden_swap_pct": 100.0,
+          "peak_vram_allocated_mb": 1774.1
+        }
+      }
     }
   }
 }

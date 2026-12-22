@@ -4,9 +4,23 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 import torch
-from safetensors.torch import load_file, save_file
+
+from .security import safe_child_path, validate_safe_id
+
+
+def _load_safetensors(path: Path, device: str = "cpu") -> dict[str, torch.Tensor]:
+    from safetensors.torch import load_file
+
+    return load_file(str(path), device=device)
+
+
+def _save_safetensors(state_dict: dict[str, torch.Tensor], path: Path) -> None:
+    from safetensors.torch import save_file
+
+    save_file(state_dict, str(path))
 
 
 def ties_merge_state_dicts(
@@ -82,19 +96,25 @@ class WeightMMU:
         l2_max_pages: int = 8,
         vram_budget_mb: float = 4096.0,
         device: str | None = None,
+        external_l1_storage: bool = False,
+        eviction_callback: Callable[[str], None] | None = None,
     ) -> None:
         self.l3_store_dir = Path(l3_store_dir)
         self.l1_max_slots = l1_max_slots
         self.l2_max_pages = l2_max_pages
         self.vram_budget_mb = vram_budget_mb
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        self.external_l1_storage = external_l1_storage
+        self.eviction_callback = eviction_callback
 
         self.l1_vram: OrderedDict[str, dict[str, torch.Tensor]] = OrderedDict()
         self.l2_ram: OrderedDict[str, dict[str, torch.Tensor]] = OrderedDict()
+        self._l1_payload_mb: dict[str, float] = {}
         self.hits = {"L1": 0, "L2": 0, "L3": 0, "TIES_MERGED": 0}
 
     def page_path(self, skill_id: str) -> Path:
-        return self.l3_store_dir / skill_id / "adapter_model.safetensors"
+        safe_id = validate_safe_id(skill_id, label="skill_id")
+        return safe_child_path(self.l3_store_dir, safe_id, "adapter_model.safetensors")
 
     @staticmethod
     def _state_dict_mb(state_dict: dict[str, torch.Tensor]) -> float:
@@ -118,44 +138,102 @@ class WeightMMU:
             self.l2_ram.popitem(last=False)
         self.l2_ram[skill_id] = cpu_sd
 
-    def _evict_l1_if_needed(self) -> None:
-        while len(self.l1_vram) >= self.l1_max_slots:
+    def _evict_l1_if_needed(self, max_slots_override: int | None = None) -> list[str]:
+        limit = max(1, max_slots_override if max_slots_override is not None else self.l1_max_slots)
+        evicted_ids: list[str] = []
+        while len(self.l1_vram) >= limit:
             evicted_id, evicted_sd = self.l1_vram.popitem(last=False)
-            if evicted_id not in self.l2_ram:
+            self._l1_payload_mb.pop(evicted_id, None)
+            if evicted_sd and evicted_id not in self.l2_ram:
                 cpu_sd = {k: v.detach().to("cpu") for k, v in evicted_sd.items()}
                 self._insert_l2(evicted_id, cpu_sd)
             del evicted_sd
-        if self.device.startswith("cuda") and torch.cuda.is_available():
+            evicted_ids.append(evicted_id)
+            if self.eviction_callback is not None:
+                self.eviction_callback(evicted_id)
+        if evicted_ids and self.device.startswith("cuda") and torch.cuda.is_available():
             torch.cuda.empty_cache()
+        return evicted_ids
+
+    def track_external_l1_mount(
+        self,
+        skill_id: str,
+        payload_mb: float = 0.0,
+        max_slots_override: int | None = None,
+    ) -> MountTelemetry:
+        """Track L1 residency/LRU eviction when GPU weights live inside an external holder (e.g. PeftModel).
+
+        Avoids retaining a duplicate copy of GPU adapter tensors in ``self.l1_vram``.
+        """
+        safe_id = validate_safe_id(skill_id, label="skill_id")
+        t0 = time.perf_counter()
+        if safe_id in self.l1_vram:
+            self.l1_vram.move_to_end(safe_id)
+            tier = "L1"
+            self.hits["L1"] += 1
+        elif safe_id in self.l2_ram:
+            self._evict_l1_if_needed(max_slots_override=max_slots_override)
+            self.l2_ram.move_to_end(safe_id)
+            self.l1_vram[safe_id] = {}
+            tier = "L2"
+            self.hits["L2"] += 1
+        else:
+            self._evict_l1_if_needed(max_slots_override=max_slots_override)
+            self.l1_vram[safe_id] = {}
+            tier = "L3"
+            self.hits["L3"] += 1
+
+        self._l1_payload_mb[safe_id] = float(payload_mb)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        vram_mb = self._vram_mb()
+        return MountTelemetry(
+            skill_id=safe_id,
+            source_tier=tier,
+            transfer_ms=elapsed_ms,
+            payload_mb=float(payload_mb),
+            vram_allocated_mb=vram_mb,
+            vram_budget_ok=vram_mb <= self.vram_budget_mb,
+        )
 
     def prefetch_to_l2(self, skill_id: str) -> float:
         """Load a cold Semantic Page from L3 NVMe SSD into L2 System RAM."""
-        if skill_id in self.l1_vram or skill_id in self.l2_ram:
-            if skill_id in self.l2_ram:
-                self.l2_ram.move_to_end(skill_id)
+        safe_id = validate_safe_id(skill_id, label="skill_id")
+        if safe_id in self.l1_vram or safe_id in self.l2_ram:
+            if safe_id in self.l2_ram:
+                self.l2_ram.move_to_end(safe_id)
             return 0.0
-        path = self.page_path(skill_id)
+        path = self.page_path(safe_id)
         if not path.exists():
             raise FileNotFoundError(f"Semantic Page not found in L3: {path}")
         t0 = time.perf_counter()
-        cpu_sd = load_file(str(path), device="cpu")
-        self._insert_l2(skill_id, cpu_sd)
+        cpu_sd = _load_safetensors(path, device="cpu")
+        self._insert_l2(safe_id, cpu_sd)
         return (time.perf_counter() - t0) * 1000.0
 
     def mount(self, skill_id: str) -> MountTelemetry:
         """Mount a Semantic Page into L1 GPU VRAM from the fastest available tier."""
+        safe_id = validate_safe_id(skill_id, label="skill_id")
+        if self.external_l1_storage:
+            path = self.page_path(safe_id)
+            payload_mb = (
+                path.stat().st_size / (1024.0 * 1024.0)
+                if path.exists()
+                else self._l1_payload_mb.get(safe_id, 0.0)
+            )
+            return self.track_external_l1_mount(safe_id, payload_mb=payload_mb)
+
         self._sync()
         t0 = time.perf_counter()
 
-        if skill_id in self.l1_vram:
-            self.l1_vram.move_to_end(skill_id)
+        if safe_id in self.l1_vram:
+            self.l1_vram.move_to_end(safe_id)
             self._sync()
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
-            payload_mb = self._state_dict_mb(self.l1_vram[skill_id])
+            payload_mb = self._state_dict_mb(self.l1_vram[safe_id])
             self.hits["L1"] += 1
             vram_mb = self._vram_mb()
             return MountTelemetry(
-                skill_id=skill_id,
+                skill_id=safe_id,
                 source_tier="L1",
                 transfer_ms=elapsed_ms,
                 payload_mb=payload_mb,
@@ -163,19 +241,19 @@ class WeightMMU:
                 vram_budget_ok=vram_mb <= self.vram_budget_mb,
             )
 
-        if skill_id in self.l2_ram:
+        if safe_id in self.l2_ram:
             self._evict_l1_if_needed()
-            cpu_sd = self.l2_ram[skill_id]
-            self.l2_ram.move_to_end(skill_id)
+            cpu_sd = self.l2_ram[safe_id]
+            self.l2_ram.move_to_end(safe_id)
             gpu_sd = {k: v.to(self.device, non_blocking=False) for k, v in cpu_sd.items()}
             self._sync()
-            self.l1_vram[skill_id] = gpu_sd
+            self.l1_vram[safe_id] = gpu_sd
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             payload_mb = self._state_dict_mb(gpu_sd)
             self.hits["L2"] += 1
             vram_mb = self._vram_mb()
             return MountTelemetry(
-                skill_id=skill_id,
+                skill_id=safe_id,
                 source_tier="L2",
                 transfer_ms=elapsed_ms,
                 payload_mb=payload_mb,
@@ -183,21 +261,21 @@ class WeightMMU:
                 vram_budget_ok=vram_mb <= self.vram_budget_mb,
             )
 
-        path = self.page_path(skill_id)
+        path = self.page_path(safe_id)
         if not path.exists():
             raise FileNotFoundError(f"Semantic Page not found in L3: {path}")
         self._evict_l1_if_needed()
-        cpu_sd = load_file(str(path), device="cpu")
-        self._insert_l2(skill_id, cpu_sd)
+        cpu_sd = _load_safetensors(path, device="cpu")
+        self._insert_l2(safe_id, cpu_sd)
         gpu_sd = {k: v.to(self.device, non_blocking=False) for k, v in cpu_sd.items()}
         self._sync()
-        self.l1_vram[skill_id] = gpu_sd
+        self.l1_vram[safe_id] = gpu_sd
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         payload_mb = self._state_dict_mb(gpu_sd)
         self.hits["L3"] += 1
         vram_mb = self._vram_mb()
         return MountTelemetry(
-            skill_id=skill_id,
+            skill_id=safe_id,
             source_tier="L3",
             transfer_ms=elapsed_ms,
             payload_mb=payload_mb,
@@ -246,7 +324,12 @@ class WeightMMU:
 
     def evict_all_l1(self) -> None:
         """Clear L1 GPU VRAM slots while keeping L2 RAM warm."""
+        ids = list(self.l1_vram.keys())
         self.l1_vram.clear()
+        self._l1_payload_mb.clear()
+        if self.eviction_callback is not None:
+            for evicted_id in ids:
+                self.eviction_callback(evicted_id)
         if self.device.startswith("cuda") and torch.cuda.is_available():
             torch.cuda.empty_cache()
 
@@ -267,8 +350,9 @@ class WeightMMU:
 
 def save_semantic_page(l3_store_dir: Path, skill_id: str, state_dict: dict[str, torch.Tensor]) -> Path:
     """Persist a LoRA Semantic Page safely to L3 SSD."""
-    target_dir = Path(l3_store_dir) / skill_id
+    safe_id = validate_safe_id(skill_id, label="skill_id")
+    target_dir = safe_child_path(Path(l3_store_dir), safe_id)
     target_dir.mkdir(parents=True, exist_ok=True)
-    out_path = target_dir / "adapter_model.safetensors"
-    save_file(state_dict, str(out_path))
+    out_path = safe_child_path(target_dir, "adapter_model.safetensors")
+    _save_safetensors(state_dict, out_path)
     return out_path

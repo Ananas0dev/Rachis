@@ -187,58 +187,73 @@
     </div>
   </div>
 
-  <!-- Bottom 2 Columns: Real RTX 4070 Super Proof + 6-Environment 549B Matrix -->
+  <!-- Bottom 2 Columns: Real RTX 4070 Super Proof + 6-Environment 549B Analytical Roofline -->
   <div class="two-col">
     <div class="card">
       <h2>
-        Real PC Proof: 16.0 GiB Uncached NVMe → RTX 4070 Super
-        <span class="pill" style="background:rgba(34,197,94,0.14);color:#4ade80;border-color:rgba(34,197,94,0.4);">MEASURED</span>
+        Real Executed-Weights Proof: NVMe → RTX 4070 Super
+        <span class="pill" style="background:rgba(34,197,94,0.14);color:#4ade80;border-color:rgba(34,197,94,0.4);">VERIFIED</span>
       </h2>
-      <p class="subtitle" style="margin-bottom:10px;font-size:0.8rem;">Real <code>16.0 GiB</code> file on <code>G:</code> (bypassed Windows RAM cache via <code>FILE_FLAG_NO_BUFFERING</code>) streaming into <code>2.19 GB</code> peak VRAM on your <code>RTX 4070 SUPER (12.88 GB)</code>.</p>
+      <p class="subtitle" style="margin-bottom:10px;font-size:0.8rem;">Same model (<code>20L, d=2048, 64 experts</code>), same <code>64</code> tokens, fair equal-VRAM LRU cache for <code>Token-MoE</code>, and <strong>executed NVMe weights</strong> verified bit-exact (<code>max_abs_diff = 0.0</code>, Windows <code>FILE_FLAG_NO_BUFFERING</code>).</p>
       <table>
         <thead>
-          <tr><th>Benchmark Mode</th><th>Real Speed</th><th>vs. Token-MoE</th></tr>
+          <tr><th>Benchmark Mode</th><th>Peak VRAM</th><th>Real Speed</th><th>vs. LRU</th></tr>
         </thead>
         <tbody>
           <tr>
-            <td><strong>Token-MoE</strong> (scattered 128 MiB/tok)</td>
-            <td class="bad">23.26 tok/s</td>
+            <td><strong>Token-MoE LRU</strong> (BF16, 15.0 GiB)</td>
+            <td>2168 MB</td>
+            <td class="bad">6.80 tok/s</td>
             <td>1.00×</td>
           </tr>
           <tr>
-            <td><strong>RACHIS K=1</strong> (sync 1.0 GiB swap)</td>
-            <td class="hi-teal">251.22 tok/s</td>
-            <td><strong>10.80×</strong></td>
+            <td><strong>RACHIS v0.4 Async</strong> (BF16, 15.0 GiB)</td>
+            <td>2168 MB</td>
+            <td class="hi-teal">93.40 tok/s</td>
+            <td class="ok">13.74×</td>
+          </tr>
+          <tr>
+            <td><strong>Token-MoE LRU</strong> (INT4, 3.77 GiB)</td>
+            <td>754 MB</td>
+            <td class="bad">17.16 tok/s</td>
+            <td>1.00×</td>
+          </tr>
+          <tr>
+            <td><strong>RACHIS v0.4 INT4</strong> (per-tok LUT)</td>
+            <td class="ok">754 MB</td>
+            <td class="hi-teal">65.62 tok/s</td>
+            <td><strong>3.83×</strong></td>
           </tr>
           <tr class="highlight-row">
-            <td><strong>RACHIS v0.4</strong> (async 1-chunk prefetch)</td>
-            <td class="ok">260.49 tok/s</td>
-            <td class="ok">11.20×</td>
+            <td><strong>RACHIS v0.4 INT4</strong> (unpack-on-swap)</td>
+            <td>1774 MB</td>
+            <td class="ok">104.69 tok/s</td>
+            <td class="ok">6.10×</td>
           </tr>
         </tbody>
       </table>
       <div style="margin-top:12px;">
         <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--muted);">
-          <span>Token-MoE (23.26 tok/s)</span><span>RACHIS v0.4 (260.49 tok/s)</span>
+          <span>Token-MoE LRU BF16 (6.80 tok/s)</span><span>RACHIS v0.4 INT4 unpack-on-swap (104.69 tok/s)</span>
         </div>
         <div class="bar-wrap" style="height:12px;">
-          <div class="bar-fill" style="width:8.9%;background:var(--red);"></div>
+          <div class="bar-fill" style="width:6.5%;background:var(--red);"></div>
         </div>
         <div class="bar-wrap" style="height:12px;margin-top:6px;">
           <div class="bar-fill" style="width:100%;background:linear-gradient(90deg,var(--teal),var(--green));"></div>
         </div>
       </div>
       <div class="note">
-        Raw measured hardware: NVMe seq read <strong>2.43 GB/s</strong> · NVMe write <strong>4.80 GB/s</strong> · PCIe H2D DMA <strong>24.54 GB/s</strong> · Temp 16 GiB file auto-deleted. *(Honest note: the small GPU proxy matmul ran in 16 ms/chunk, overlapping 15.2 ms [4.5%] of the 334.8 ms cold swap; a heavier real LLM chunk hides more.)* Source: <code>results/rachis_real_pc_nvme_vram_bench.json</code>.
+        <strong>100.0%</strong> of cold swaps hidden behind real GPU compute. INT4 file is <strong>3.98× smaller</strong> (<code>3.765</code> vs <code>15.0 GiB</code>) and chunk-amortized unpack takes <strong>20.4 ms</strong>/32-tok chunk. Raw: NVMe seq read <strong>3.61–3.79 GB/s</strong> · PCIe H2D DMA <strong>23.31–23.43 GB/s</strong>. Source: <code>results/rachis_real_pc_nvme_vram_bench.json</code>.
       </div>
     </div>
 
     <div class="card">
       <h2>
-        6-Environment 549B Physics Matrix (v0.4.0)
+        Analytical 549B Roofline Model (Not Measured Inference)
         <span class="pill">PROJECTION</span>
       </h2>
-      <p class="subtitle" style="margin-bottom:10px;font-size:0.8rem;">Uses real A100-measured <strong>111.65×</strong> swap cut &amp; <strong>72.87%</strong> Top-1 lookahead hit rate. Click any PC tier to compare:</p>
+      <p class="subtitle" style="margin-bottom:10px;font-size:0.8rem;">Simple bytes/bandwidth model using A100-measured <strong>111.65×</strong> swap cut &amp; <strong>72.87%</strong> Top-1 lookahead hit rate (note: <code>Adaptive-K</code> is <strong>+5.8%</strong> higher PPL than <code>Token-MoE</code>). Click a PC tier:</p>
       <div class="env-pills" id="envPills"></div>
       <div class="env-detail">
         <div>
@@ -249,7 +264,7 @@
         <div>
           <div class="stat-k">RACHIS Q4 + Spec</div>
           <div class="stat-v hi-teal" id="envQ4">—</div>
-          <div class="note" style="margin-top:2px;">+0.21% PPL (17.16 GB frag)</div>
+          <div class="note" style="margin-top:2px;">+0.21% PPL (fake-quant)</div>
         </div>
         <div>
           <div class="stat-k">RACHIS 1.58-bit</div>
@@ -258,7 +273,7 @@
         </div>
       </div>
       <div class="note" style="margin-top:10px;">
-        <strong>Honest v0.4.0 note:</strong> <code>1.58-bit</code> numbers assume QAT reaches good quality (`+7.8%` PPL post-training without QAT today) and a native C++/CUDA NVMe pager. Source: <code>results/rachis_v04_full_results.json</code>.
+        <strong>Honest caveats:</strong> Assumes a hypothetical from-scratch <code>549B</code> checkpoint (none exists here), omits KV-cache bandwidth, Spine compute, and dequant kernel overhead; post-training <code>1.58-bit</code> without QAT adds <code>+7.8%</code> PPL. Source: <code>results/rachis_v04_full_results.json</code>.
       </div>
     </div>
   </div>

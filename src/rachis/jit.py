@@ -23,6 +23,7 @@ from safetensors.torch import save_file
 
 from .crown import SkillDescriptor
 from .engine import NEUTRAL_SYSTEM_PROMPT, RachisEngine
+from .security import safe_child_path, validate_safe_id
 
 
 @dataclass
@@ -242,6 +243,7 @@ class JITSkillCompiler:
             raise RuntimeError("Rachis Core is not loaded.")
 
         clean_id = re.sub(r"[^a-z0-9_]+", "_", skill_id.strip().lower()).strip("_") or "jit_skill"
+        clean_id = validate_safe_id(clean_id, label="skill_id")
         t_total0 = time.perf_counter()
 
         curriculum, teacher_ms = self._distill_curriculum(clean_id, topic, trigger_prompt)
@@ -313,10 +315,13 @@ class JITSkillCompiler:
         del opt, scheduler
 
         l3_dir = engine.mmu.l3_store_dir
-        out_dir = l3_dir / clean_id
+        out_dir = safe_child_path(l3_dir, clean_id)
         out_dir.mkdir(parents=True, exist_ok=True)
         sd = get_peft_model_state_dict(engine.peft_model, adapter_name=clean_id)
-        save_file({k: v.detach().to("cpu") for k, v in sd.items()}, str(out_dir / "adapter_model.safetensors"))
+        save_file(
+            {k: v.detach().to("cpu") for k, v in sd.items()},
+            str(safe_child_path(out_dir, "adapter_model.safetensors")),
+        )
         lora_cfg.save_pretrained(str(out_dir))
 
         descriptor = SkillDescriptor(

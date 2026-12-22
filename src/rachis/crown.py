@@ -15,6 +15,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 from .config import RachisConfig
 from .personalization import UserProfile
+from .security import safe_child_path, validate_safe_id
 
 if TYPE_CHECKING:
     from .mmu import WeightMMU
@@ -232,16 +233,17 @@ class CrownRouter:
         self.skills.append(descriptor)
         self._rebuild_indexes()
         if persist_dir is not None:
-            skill_dir = Path(persist_dir) / descriptor.skill_id
+            safe_id = validate_safe_id(descriptor.skill_id, label="skill_id")
+            skill_dir = safe_child_path(Path(persist_dir), safe_id)
             skill_dir.mkdir(parents=True, exist_ok=True)
             payload = {
-                "skill_id": descriptor.skill_id,
+                "skill_id": safe_id,
                 "name": descriptor.name,
                 "slot_type": descriptor.slot_type,
                 "description": descriptor.description,
                 "keywords": descriptor.keywords,
             }
-            (skill_dir / "skill_descriptor.json").write_text(
+            safe_child_path(skill_dir, "skill_descriptor.json").write_text(
                 json.dumps(payload, indent=2), encoding="utf-8"
             )
 
