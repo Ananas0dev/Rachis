@@ -1,8 +1,10 @@
 # RACHIS: Routing-Aware Coarse Hierarchical Intelligent Spine
 
-> **Core idea:** Standard sparse MoEs thrash NVMe storage by requesting different scattered experts on every token. **RACHIS** trains an MoE from scratch to stay inside a single contiguous **Fragment** across a 32-token chunk, prefetches the next fragment asynchronously one chunk early, and bridges rare swaps with exact speculative verification.
+> **Name & Etymology:** From the Greek *rhákhis* ("spine / backbone") — the central stalk inside an *Ananas* (pineapple) around which modular fruitlets assemble. Same geometry here: one **pinned Reasoning Spine** in GPU VRAM, surrounded by **swappable Fragments** parked in RAM and NVMe SSD.
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
+> **Core idea:** Standard sparse MoEs thrash NVMe storage by requesting different scattered experts on every token. **RACHIS** trains an MoE from scratch to stay inside a single contiguous **Fragment** across a 32-token chunk, prefetches the next fragment asynchronously one chunk early, and bridges rare swaps with exact speculative verification.
 
 ---
 
